@@ -141,7 +141,8 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       if (files.construction) {
         uploadFormData.append("constructionFile", files.construction)
       }
-
+      uploadFormData.append('name', formData.name)
+      uploadFormData.append('description', formData.description)
       uploadFormData.append("designFile", files.design)
 
       if (files.thumbnail) {

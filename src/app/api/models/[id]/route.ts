@@ -5,8 +5,15 @@ export async function GET(request: Request, { params }: { params: { id: string }
   try {
     const modelId = params.id
 
+    // Получаем токен из переменных окружения
+    const token = process.env.BLOB_READ_WRITE_TOKEN
+
+    if (!token) {
+      return NextResponse.json({ error: "Токен Blob не настроен" }, { status: 500 })
+    }
+
     // Получаем список всех файлов из Blob Storage для данной модели
-    const { blobs } = await list({ prefix: `models/${modelId}/` })
+    const { blobs } = await list({ prefix: `models/${modelId}/`, token })
 
     if (blobs.length === 0) {
       return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
@@ -53,12 +60,19 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
   try {
     const modelId = params.id
 
+    // Получаем токен из переменных окружения
+    const token = process.env.BLOB_READ_WRITE_TOKEN
+
+    if (!token) {
+      return NextResponse.json({ error: "Токен Blob не настроен" }, { status: 500 })
+    }
+
     // Получаем список всех файлов модели
-    const { blobs } = await list({ prefix: `models/${modelId}/` })
+    const { blobs } = await list({ prefix: `models/${modelId}/`, token })
 
     // Удаляем все файлы модели
     for (const blob of blobs) {
-      await del(blob.url)
+      await del(blob.url, { token })
     }
 
     return NextResponse.json({

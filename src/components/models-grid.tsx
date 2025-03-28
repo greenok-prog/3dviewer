@@ -1,0 +1,153 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Loader2, Eye, Trash2, Plus } from "lucide-react"
+import Link from "next/link"
+import type { Model } from "@/types/model"
+import Image from "next/image"
+import { useRouter } from "next/navigation"
+import AddStandDialog from "./add-stand-dialog"
+
+interface ModelsGridProps {
+  initialModels?: Model[]
+}
+
+export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
+  const router = useRouter()
+  const [models, setModels] = useState<Model[]>(initialModels)
+  const [isLoading, setIsLoading] = useState(initialModels.length === 0)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect( () => {
+    
+      fetchModels()
+    
+  }, [])
+
+  const fetchModels = async () => {
+    try {
+      setIsLoading(true)
+      setError(null)
+
+      const response = await fetch("/api/models")
+
+      if (!response.ok) {
+        throw new Error("Ошибка загрузки моделей")
+      }
+
+      const data = await response.json()
+      console.log(data);
+      
+      setModels(data.models || [])
+    } catch (err) {
+      console.error("Ошибка загрузки моделей:", err)
+      setError(err instanceof Error ? err.message : "Произошла ошибка при загрузке моделей")
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!confirm("Вы уверены, что хотите удалить эту модель?")) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/models/${id}`, {
+        method: "DELETE",
+      })
+
+      if (!response.ok) {
+        throw new Error("Ошибка удаления модели")
+      }
+
+      // Обновляем список моделей
+      setModels(models.filter((model) => model.id !== id))
+    } catch (err) {
+      console.error("Ошибка удаления модели:", err)
+      alert(err instanceof Error ? err.message : "Произошла ошибка при удалении модели")
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center py-12">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
+          <p className="text-gray-400">Загрузка моделей...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="bg-red-900/30 border border-red-700 text-red-200 px-6 py-4 rounded-md text-center">
+        <p className="font-medium mb-2">Ошибка загрузки моделей</p>
+        <p className="text-sm">{error}</p>
+        <Button variant="outline" className="mt-4 border-red-700 hover:bg-red-800 text-white" onClick={fetchModels}>
+          Попробовать снова
+        </Button>
+      </div>
+    )
+  }
+
+  if (models.length === 0) {
+    return (
+      <div className="text-center py-12">
+        <div className="bg-gray-900/50 border border-gray-800 rounded-lg p-8 max-w-md mx-auto">
+          <h3 className="text-xl font-medium mb-2 text-white">Нет загруженных моделей</h3>
+          <p className="text-gray-400 mb-6">Загрузите свою первую 3D модель, чтобы начать работу</p>
+          <AddStandDialog onSuccess={() => console.log('fd')}/>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      {models.length ?  models.map((model) => (
+        
+        <Card
+          key={model.id}
+          className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col"
+        >
+          <div className="aspect-video relative bg-gray-900">
+            <img src={model.thumbnailUrl || "/placeholder.svg"} alt={model.name} className="object-cover" />
+          </div>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg truncate">{model.name}</CardTitle>
+          </CardHeader>
+          <CardContent className="pb-2">
+            <p className="text-sm text-gray-400 line-clamp-2">{model.description || "Нет описания"}</p>
+          </CardContent>
+          <CardFooter className="pt-2 mt-auto">
+            <div className="flex justify-between w-full">
+              <Button
+                
+                size="sm"
+                
+                onClick={() => handleDelete(model.id)}
+              >
+                <Trash2 className="h-4 w-4 mr-1" />
+                Удалить
+              </Button>
+              {/* Убедимся, что кнопка "Просмотр" имеет правильную ссылку */}
+              <Button size="sm" asChild>
+                <Link href={`/models/${model.id}`}>
+                  <Eye className="h-4 w-4 mr-1" />
+                  Просмотр
+                </Link>
+              </Button>
+            </div>
+          </CardFooter>
+        </Card>
+      )) : (
+        <div>Auai</div>
+      )}
+    </div>
+  )
+}
+

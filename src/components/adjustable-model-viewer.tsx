@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card"
 import { Info, ZoomIn, ZoomOut, RotateCcw, Settings, X, Loader2, RefreshCw, Layers } from "lucide-react"
 import ModelControls from "./model-controls"
 import { useMediaQuery } from "@/hooks/use-mobile"
+import { useRouter } from 'next/navigation'
+import Link from "next/link"
 
 // Типы вариантов стенда
 export type StandVariant = "construction" | "design"
@@ -60,9 +62,9 @@ function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
 // Компонент для пола
 function Floor() {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, 0]} receiveShadow>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
       <planeGeometry args={[100, 100]} />
-      <meshStandardMaterial color="#444444" roughness={0.8} metalness={0.2} />
+      <meshStandardMaterial color="#6b6b6b" roughness={1} metalness={0.2} />
     </mesh>
   )
 }
@@ -169,7 +171,7 @@ function CameraControls({
   onDoubleTap?: (point: THREE.Vector3) => void
 }) {
   const { camera, raycaster, scene, gl } = useThree()
-  const controlsRef = useRef<any>()
+  const controlsRef = useRef<any>(null)
   const tapTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lastTapTimeRef = useRef<number>(0)
   const lastTapPositionRef = useRef<{ x: number; y: number } | null>(null)
@@ -320,7 +322,7 @@ function BlackBackground() {
   const { gl } = useThree()
 
   useEffect(() => {
-    gl.setClearColor("#000000", 1)
+    gl.setClearColor("#000000", 0.6)
   }, [gl])
 
   return null
@@ -328,13 +330,15 @@ function BlackBackground() {
 
 function InfoPanel() {
   const [showInfo, setShowInfo] = useState(false)
-
+  
   return (
-    <div className="absolute top-4 right-4 z-10">
+    <div className="">
+      <div className="flex">
+      <Button   className="absolute right-16 top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border"><Link className="" href="/models">Все модели</Link></Button>
       <Button
         variant="outline"
         size="icon"
-        className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white"
+        className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white absolute top-4 right-4 z-10"
         onClick={() => setShowInfo(!showInfo)}
       >
         <Info className="h-4 w-4" />
@@ -352,6 +356,7 @@ function InfoPanel() {
           </ul>
         </Card>
       )}
+      </div>
     </div>
   )
 }
@@ -694,12 +699,12 @@ export default function AdjustableModelViewer({
             <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
 
             {/* Базовое освещение - адаптировано для черного фона */}
-            <ambientLight intensity={0.7} />
+            <ambientLight intensity={0.8} />
             <directionalLight position={[10, 10, 5]} intensity={1.0} castShadow />
             <directionalLight position={[-10, -10, -5]} intensity={0.3} />
 
             {/* Добавляем серый пол толщиной 2 мм */}
-            <Floor />
+            <Floor  />
 
             <Suspense fallback={<Loader />}>
               <Model
