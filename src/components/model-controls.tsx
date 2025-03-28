@@ -93,7 +93,7 @@ export default function ModelControls({
   // Компактная версия для мобильных устройств
   if (isMobile) {
     return (
-      <Card className="w-full max-w-[250px]">
+      <Card className="w-full max-w-[250px] bg-black/80 backdrop-blur-sm border-gray-700 text-white">
         <CardHeader className="pb-2 pt-3 px-3">
           <CardTitle className="text-xs font-medium">Настройки модели</CardTitle>
         </CardHeader>
@@ -103,11 +103,21 @@ export default function ModelControls({
             <div className="flex items-center justify-between">
               <Label className="text-xs">Масштаб</Label>
               <div className="flex items-center gap-1">
-                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => handleScaleButton(-0.1)}>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-6 w-6 border-gray-700 hover:bg-gray-800"
+                  onClick={() => handleScaleButton(-0.1)}
+                >
                   <ZoomOut className="h-3 w-3" />
                 </Button>
                 <span className="text-xs w-10 text-center">{localScale.toFixed(2)}x</span>
-                <Button variant="outline" size="icon" className="h-6 w-6" onClick={() => handleScaleButton(0.1)}>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-6 w-6 border-gray-700 hover:bg-gray-800"
+                  onClick={() => handleScaleButton(0.1)}
+                >
                   <ZoomIn className="h-3 w-3" />
                 </Button>
               </div>
@@ -116,7 +126,12 @@ export default function ModelControls({
 
           {/* Action buttons */}
           <div className="flex gap-2 pt-1">
-            <Button variant="outline" size="sm" className="flex-1 text-xs h-7" onClick={onReset}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1 text-xs h-7 border-gray-700 hover:bg-gray-800"
+              onClick={onReset}
+            >
               <RefreshCw className="h-3 w-3 mr-1" />
               Сбросить
             </Button>
@@ -131,7 +146,7 @@ export default function ModelControls({
 
   // Полная версия для десктопа
   return (
-    <Card className="w-full max-w-xs">
+    <Card className="w-full max-w-xs bg-black/80 backdrop-blur-sm border-gray-700 text-white">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-medium">Настройки модели</CardTitle>
       </CardHeader>
@@ -140,10 +155,15 @@ export default function ModelControls({
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-xs">Масштаб модели</Label>
-            <span className="text-xs text-muted-foreground">{localScale.toFixed(2)}x</span>
+            <span className="text-xs text-gray-400">{localScale.toFixed(2)}x</span>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleScaleButton(-0.1)}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-7 w-7 border-gray-700 hover:bg-gray-800"
+              onClick={() => handleScaleButton(-0.1)}
+            >
               <ZoomOut className="h-3.5 w-3.5" />
             </Button>
             <Slider
@@ -154,7 +174,12 @@ export default function ModelControls({
               onValueChange={handleScaleChange}
               className="flex-1"
             />
-            <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => handleScaleButton(0.1)}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-7 w-7 border-gray-700 hover:bg-gray-800"
+              onClick={() => handleScaleButton(0.1)}
+            >
               <ZoomIn className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -169,52 +194,99 @@ export default function ModelControls({
               <div className="flex items-center justify-between">
                 <Label className="text-xs">X</Label>
                 <div className="flex gap-1">
-                  <Button variant="outline" size="icon" className="h-5 w-5" onClick={() => adjustPosition("x", -0.5)}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-5 w-5 border-gray-700 hover:bg-gray-800"
+                    onClick={() => adjustPosition("x", -0.5)}
+                  >
                     <MoveHorizontal className="h-3 w-3" />
                   </Button>
-                  <Button variant="outline" size="icon" className="h-5 w-5" onClick={() => adjustPosition("x", 0.5)}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-5 w-5 border-gray-700 hover:bg-gray-800"
+                    onClick={() => adjustPosition("x", 0.5)}
+                  >
                     <MoveHorizontal className="h-3 w-3" />
                   </Button>
                 </div>
               </div>
-              <Input value={posX} onChange={(e) => handlePositionChange("x", e.target.value)} className="h-7 text-xs" />
+              <Input
+                value={posX}
+                onChange={(e) => handlePositionChange("x", e.target.value)}
+                className="h-7 text-xs bg-gray-900 border-gray-700"
+              />
             </div>
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <Label className="text-xs">Y</Label>
                 <div className="flex gap-1">
-                  <Button variant="outline" size="icon" className="h-5 w-5" onClick={() => adjustPosition("y", -0.5)}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-5 w-5 border-gray-700 hover:bg-gray-800"
+                    onClick={() => adjustPosition("y", -0.5)}
+                  >
                     <ArrowDown className="h-3 w-3" />
                   </Button>
-                  <Button variant="outline" size="icon" className="h-5 w-5" onClick={() => adjustPosition("y", 0.5)}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-5 w-5 border-gray-700 hover:bg-gray-800"
+                    onClick={() => adjustPosition("y", 0.5)}
+                  >
                     <ArrowUp className="h-3 w-3" />
                   </Button>
                 </div>
               </div>
-              <Input value={posY} onChange={(e) => handlePositionChange("y", e.target.value)} className="h-7 text-xs" />
+              <Input
+                value={posY}
+                onChange={(e) => handlePositionChange("y", e.target.value)}
+                className="h-7 text-xs bg-gray-900 border-gray-700"
+              />
             </div>
 
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <Label className="text-xs">Z</Label>
                 <div className="flex gap-1">
-                  <Button variant="outline" size="icon" className="h-5 w-5" onClick={() => adjustPosition("z", -0.5)}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-5 w-5 border-gray-700 hover:bg-gray-800"
+                    onClick={() => adjustPosition("z", -0.5)}
+                  >
                     <MoveHorizontal className="h-3 w-3" />
                   </Button>
-                  <Button variant="outline" size="icon" className="h-5 w-5" onClick={() => adjustPosition("z", 0.5)}>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-5 w-5 border-gray-700 hover:bg-gray-800"
+                    onClick={() => adjustPosition("z", 0.5)}
+                  >
                     <MoveHorizontal className="h-3 w-3" />
                   </Button>
                 </div>
               </div>
-              <Input value={posZ} onChange={(e) => handlePositionChange("z", e.target.value)} className="h-7 text-xs" />
+              <Input
+                value={posZ}
+                onChange={(e) => handlePositionChange("z", e.target.value)}
+                className="h-7 text-xs bg-gray-900 border-gray-700"
+              />
             </div>
           </div>
         </div>
 
         {/* Action buttons */}
         <div className="flex gap-2 pt-2">
-          <Button variant="outline" size="sm" className="flex-1 text-xs h-8" onClick={onReset}>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1 text-xs h-8 border-gray-700 hover:bg-gray-800"
+            onClick={onReset}
+          >
             <RefreshCw className="h-3.5 w-3.5 mr-1" />
             Сбросить
           </Button>

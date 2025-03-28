@@ -36,7 +36,7 @@ export default function SimpleModelViewer({ modelUrl }: { modelUrl: string }) {
         <Suspense fallback={<Loader />}>
           <Model url={modelUrl} />
           <Environment preset="studio" />
-          <OrbitControls />
+          
         </Suspense>
       </Canvas>
     </div>

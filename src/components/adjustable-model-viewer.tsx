@@ -11,7 +11,7 @@ import ModelControls from "./model-controls"
 import { useMediaQuery } from "@/hooks/use-mobile"
 
 // Типы вариантов стенда
-export type StandVariant = "construction" | "draft" | "design"
+export type StandVariant = "construction" | "design"
 
 // Интерфейс для вариантов стенда
 interface StandVariantInfo {
@@ -23,11 +23,11 @@ interface StandVariantInfo {
 // Глобальный компонент загрузки, который отображается до инициализации Canvas
 function GlobalLoader() {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-gray-100/80 z-50">
-      <div className="flex flex-col items-center gap-4 p-6 bg-white rounded-lg shadow-lg">
+    <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 z-50">
+      <div className="flex flex-col items-center gap-4 p-6 bg-black/80 text-white rounded-lg shadow-lg">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
         <p className="text-lg font-medium">Загрузка 3D модели...</p>
-        <p className="text-sm text-muted-foreground">Пожалуйста, подождите</p>
+        <p className="text-sm text-gray-300">Пожалуйста, подождите</p>
       </div>
     </div>
   )
@@ -36,10 +36,10 @@ function GlobalLoader() {
 // Компонент для отображения ошибки WebGL
 function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="absolute inset-0 flex items-center justify-center bg-white z-50">
-      <div className="max-w-md p-6 bg-red-50 border border-red-200 rounded-lg text-center">
-        <h3 className="text-lg font-medium text-red-700 mb-2">Ошибка 3D рендеринга</h3>
-        <p className="text-red-600 mb-4">
+    <div className="absolute inset-0 flex items-center justify-center bg-black z-50">
+      <div className="max-w-md p-6 bg-red-900/80 border border-red-700 text-white rounded-lg text-center">
+        <h3 className="text-lg font-medium text-red-200 mb-2">Ошибка 3D рендеринга</h3>
+        <p className="text-red-100 mb-4">
           Произошла ошибка WebGL (Context Lost). Это может быть вызвано ограничениями браузера или проблемами с
           видеокартой.
         </p>
@@ -48,12 +48,22 @@ function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
             <RefreshCw className="h-4 w-4 mr-2" />
             Попробовать снова
           </Button>
-          <p className="text-xs text-muted-foreground mt-4">
+          <p className="text-xs text-gray-400 mt-4">
             Рекомендации: закройте другие вкладки, обновите драйверы видеокарты или попробуйте другой браузер.
           </p>
         </div>
       </div>
     </div>
+  )
+}
+
+// Компонент для пола
+function Floor() {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, 0]} receiveShadow>
+      <planeGeometry args={[100, 100]} />
+      <meshStandardMaterial color="#444444" roughness={0.8} metalness={0.2} />
+    </mesh>
   )
 }
 
@@ -71,7 +81,9 @@ function Model({
   onLoad?: (scene: THREE.Group) => void
   onError?: (error: any) => void
 }) {
-  const { scene } = useGLTF(url, undefined)
+  const { scene } = useGLTF(url, undefined, (error) => {
+    if (onError) onError(error)
+  })
   const modelRef = useRef<THREE.Group>(null)
 
   // Простое клонирование сцены
@@ -88,6 +100,8 @@ function Model({
       clonedScene.traverse((node) => {
         if (node instanceof THREE.Mesh) {
           node.visible = true
+          node.castShadow = true
+          node.receiveShadow = true
 
           // Упрощаем материалы для стабильности
           if (node.material) {
@@ -121,9 +135,9 @@ function Loader() {
   if (errors.length > 0) {
     return (
       <Html center>
-        <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-          <p className="text-red-600 font-medium">Ошибка загрузки модели</p>
-          <p className="text-sm text-red-500 mt-1">Пожалуйста, проверьте URL или формат файла</p>
+        <div className="p-4 bg-red-900/80 border border-red-700 text-white rounded-lg">
+          <p className="text-red-200 font-medium">Ошибка загрузки модели</p>
+          <p className="text-sm text-red-300 mt-1">Пожалуйста, проверьте URL или формат файла</p>
         </div>
       </Html>
     )
@@ -131,8 +145,8 @@ function Loader() {
 
   return (
     <Html center>
-      <div className="flex flex-col items-center justify-center p-6 bg-white/90 backdrop-blur-sm rounded-lg shadow-lg">
-        <div className="w-40 h-3 bg-gray-200 rounded-full overflow-hidden mb-3">
+      <div className="flex flex-col items-center justify-center p-6 bg-black/80 backdrop-blur-sm rounded-lg shadow-lg text-white">
+        <div className="w-40 h-3 bg-gray-700 rounded-full overflow-hidden mb-3">
           <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
         <div className="flex items-center gap-2">
@@ -144,16 +158,21 @@ function Loader() {
   )
 }
 
-// Контролы камеры с возможностью сохранения/восстановления позиции
+// ��онтролы камеры с возможностью сохранения/восстановления позиции
 function CameraControls({
   cameraPosition,
   onCameraChange,
+  onDoubleTap,
 }: {
   cameraPosition?: { position: THREE.Vector3; target: THREE.Vector3 }
   onCameraChange?: (position: THREE.Vector3, target: THREE.Vector3) => void
+  onDoubleTap?: (point: THREE.Vector3) => void
 }) {
-  const { camera } = useThree()
-  const controlsRef = useRef<any>(null)
+  const { camera, raycaster, scene, gl } = useThree()
+  const controlsRef = useRef<any>()
+  const tapTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const lastTapTimeRef = useRef<number>(0)
+  const lastTapPositionRef = useRef<{ x: number; y: number } | null>(null)
 
   // Восстанавливаем позицию камеры при изменении cameraPosition
   useEffect(() => {
@@ -181,6 +200,71 @@ function CameraControls({
       }
     }
   }, [camera, onCameraChange])
+
+  // Обработчик двойного тапа для мобильных устройств
+  useEffect(() => {
+    if (!onDoubleTap) return
+
+    const handleTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return
+
+      const now = Date.now()
+      const touch = event.touches[0]
+      const touchPosition = { x: touch.clientX, y: touch.clientY }
+
+      // Проверяем, был ли это двойной тап
+      if (lastTapTimeRef.current && now - lastTapTimeRef.current < 300 && lastTapPositionRef.current) {
+        // Проверяем, что тапы были примерно в одном месте
+        const dx = touchPosition.x - lastTapPositionRef.current.x
+        const dy = touchPosition.y - lastTapPositionRef.current.y
+        const distance = Math.sqrt(dx * dx + dy * dy)
+
+        if (distance < 30) {
+          // Допустимое расстояние между тапами
+          // Это двойной тап, вычисляем точку в 3D пространстве
+          event.preventDefault()
+
+          // Нормализуем координаты
+          const canvas = gl.domElement
+          const rect = canvas.getBoundingClientRect()
+          const x = ((touchPosition.x - rect.left) / rect.width) * 2 - 1
+          const y = -((touchPosition.y - rect.top) / rect.height) * 2 + 1
+
+          // Устанавливаем raycaster
+          raycaster.setFromCamera({ x, y }, camera)
+
+          // Проверяем пересечения с объектами сцены
+          const intersects = raycaster.intersectObjects(scene.children, true)
+
+          if (intersects.length > 0) {
+            // Вызываем обработчик с точкой пересечения
+            onDoubleTap(intersects[0].point)
+          } else {
+            // Если нет пересечений, используем точку на некотором расстоянии от камеры
+            const targetPoint = new THREE.Vector3(0, 0, -5).applyMatrix4(camera.matrixWorld)
+            onDoubleTap(targetPoint)
+          }
+
+          // Сбрасываем состояние
+          lastTapTimeRef.current = 0
+          lastTapPositionRef.current = null
+          return
+        }
+      }
+
+      // Сохраняем информацию о текущем тапе
+      lastTapTimeRef.current = now
+      lastTapPositionRef.current = touchPosition
+    }
+
+    // Добавляем обработчик события
+    const canvas = gl.domElement
+    canvas.addEventListener("touchstart", handleTouchStart, { passive: false })
+
+    return () => {
+      canvas.removeEventListener("touchstart", handleTouchStart)
+    }
+  }, [camera, gl, onDoubleTap, raycaster, scene])
 
   const handleReset = () => {
     if (controlsRef.current) {
@@ -212,31 +296,31 @@ function CameraControls({
         autoRotate={false}
       />
 
-      <Html position={[-1, -1, 0]} distanceFactor={10} zIndexRange={[100, 0]}>
-        <Card className="p-2 bg-white/80 backdrop-blur-sm">
+      {/* <Html position={[-1, -1, 0]} distanceFactor={10} zIndexRange={[100, 0]}>
+        <Card className="p-2 bg-black/80 backdrop-blur-sm text-white border-gray-700">
           <div className="flex gap-2">
-            <Button size="icon" variant="outline" onClick={handleZoomIn}>
+            <Button size="icon" variant="outline" className="border-gray-700 hover:bg-gray-800" onClick={handleZoomIn}>
               <ZoomIn className="h-4 w-4" />
             </Button>
-            <Button size="icon" variant="outline" onClick={handleZoomOut}>
+            <Button size="icon" variant="outline" className="border-gray-700 hover:bg-gray-800" onClick={handleZoomOut}>
               <ZoomOut className="h-4 w-4" />
             </Button>
-            <Button size="icon" variant="outline" onClick={handleReset}>
+            <Button size="icon" variant="outline" className="border-gray-700 hover:bg-gray-800" onClick={handleReset}>
               <RotateCcw className="h-4 w-4" />
             </Button>
           </div>
         </Card>
-      </Html>
+      </Html> */}
     </>
   )
 }
 
-// Компонент для очистки фона
-function ClearBackground() {
+// Компонент для установки черного фона
+function BlackBackground() {
   const { gl } = useThree()
 
   useEffect(() => {
-    gl.setClearColor("#ffffff", 1)
+    gl.setClearColor("#000000", 1)
   }, [gl])
 
   return null
@@ -250,20 +334,21 @@ function InfoPanel() {
       <Button
         variant="outline"
         size="icon"
-        className="bg-white/80 backdrop-blur-sm"
+        className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white"
         onClick={() => setShowInfo(!showInfo)}
       >
         <Info className="h-4 w-4" />
       </Button>
 
       {showInfo && (
-        <Card className="p-4 mt-2 w-64 bg-white/80 backdrop-blur-sm">
+        <Card className="p-4 mt-2 w-64 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
           <h3 className="font-medium mb-2">Управление просмотром:</h3>
-          <ul className="text-sm space-y-1">
+          <ul className="text-sm space-y-1 text-gray-300">
             <li>• Вращение: левая кнопка мыши</li>
             <li>• Перемещение: правая кнопка мыши</li>
             <li>• Масштабирование: колесо мыши</li>
             <li>• Сенсорный экран: два пальца для масштабирования и вращения</li>
+            <li>• Двойной тап: приближение к точке</li>
           </ul>
         </Card>
       )}
@@ -282,11 +367,11 @@ function VariantSwitcher({
   onVariantChange: (variant: StandVariant) => void
 }) {
   return (
-    <Card className="p-2 bg-white/90 backdrop-blur-sm">
+    <Card className="p-2 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 px-2 py-1">
-          <Layers className="h-4 w-4 text-muted-foreground" />
-          <span className="text-sm font-medium">Варианты стенда</span>
+          <Layers className="h-4 w-4 text-gray-400" />
+          <span className="text-sm font-medium">Варианты просмотра</span>
         </div>
         <div className="flex flex-wrap gap-2 p-1">
           {variants.map((variant) => (
@@ -294,8 +379,8 @@ function VariantSwitcher({
               key={variant.id}
               size="sm"
               variant={currentVariant === variant.id ? "default" : "outline"}
+              className={currentVariant !== variant.id ? "border-gray-700 hover:bg-gray-800 text-gray-600" : ""}
               onClick={() => onVariantChange(variant.id)}
-              className="flex-1 min-w-[100px]"
             >
               {variant.name}
             </Button>
@@ -309,24 +394,21 @@ function VariantSwitcher({
 interface AdjustableModelViewerProps {
   modelUrl?: string
   constructionUrl?: string
-  draftUrl?: string
   designUrl?: string
 }
 
 export default function AdjustableModelViewer({
-  modelUrl = "/model.glb",
+  modelUrl = "/exhibition-stand.glb",
   constructionUrl,
-  draftUrl,
   designUrl,
 }: AdjustableModelViewerProps) {
-  // Определяем варианты стенда
+  // Определяем варианты стенда (только конструкция и дизайн)
   const standVariants = useMemo<StandVariantInfo[]>(
     () => [
       { id: "construction", name: "Конструкция", url: constructionUrl || modelUrl },
-      { id: "draft", name: "Черновой", url: draftUrl || modelUrl },
       { id: "design", name: "Дизайн", url: designUrl || modelUrl },
     ],
-    [modelUrl, constructionUrl, draftUrl, designUrl],
+    [modelUrl, constructionUrl, designUrl],
   )
 
   // Состояние для текущего варианта стенда
@@ -403,6 +485,21 @@ export default function AdjustableModelViewer({
   // Обработчик изменения позиции камеры
   const handleCameraChange = (position: THREE.Vector3, target: THREE.Vector3) => {
     setCameraPosition({ position, target })
+  }
+
+  // Обработчик двойного тапа для приближения
+  const handleDoubleTap = (point: THREE.Vector3) => {
+    if (!cameraPosition) return
+
+    // Создаем новую позицию камеры, приближенную к точке тапа
+    const direction = new THREE.Vector3().subVectors(point, cameraPosition.position).normalize()
+    const newPosition = new THREE.Vector3().copy(cameraPosition.position).addScaledVector(direction, 2)
+
+    // Обновляем позицию камеры
+    setCameraPosition({
+      position: newPosition,
+      target: point,
+    })
   }
 
   const handleModelLoad = (scene: THREE.Group) => {
@@ -493,7 +590,7 @@ export default function AdjustableModelViewer({
   const showFallback = webGLContextLost || loadError === "Ошибка инициализации 3D сцены. Пожалуйста, обновите страницу."
 
   return (
-    <div className="relative w-full h-full bg-white">
+    <div className="relative w-full h-full bg-black">
       {/* Глобальный индикатор загрузки */}
       {isCanvasLoading && !showFallback && <GlobalLoader />}
 
@@ -502,11 +599,15 @@ export default function AdjustableModelViewer({
 
       {/* Сообщение об ошибке загрузки */}
       {loadError && !showFallback && (
-        <div className="absolute inset-0 flex items-center justify-center z-50 bg-white/80">
-          <div className="p-6 bg-red-50 border border-red-200 rounded-lg max-w-md">
-            <h3 className="text-lg font-medium text-red-700 mb-2">Ошибка загрузки</h3>
-            <p className="text-red-600">{loadError}</p>
-            <Button variant="outline" className="mt-4" onClick={() => window.location.reload()}>
+        <div className="absolute inset-0 flex items-center justify-center z-50 bg-black/80">
+          <div className="p-6 bg-red-900/80 border border-red-700 rounded-lg max-w-md text-white">
+            <h3 className="text-lg font-medium text-red-200 mb-2">Ошибка загрузки</h3>
+            <p className="text-red-100">{loadError}</p>
+            <Button
+              variant="outline"
+              className="mt-4 border-red-700 hover:bg-red-800"
+              onClick={() => window.location.reload()}
+            >
               Попробовать снова
             </Button>
           </div>
@@ -532,7 +633,7 @@ export default function AdjustableModelViewer({
               <Button
                 variant="outline"
                 size="icon"
-                className="bg-white/80 backdrop-blur-sm"
+                className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white"
                 onClick={() => setShowControls(!showControls)}
               >
                 {showControls ? <X className="h-4 w-4" /> : <Settings className="h-4 w-4" />}
@@ -543,7 +644,7 @@ export default function AdjustableModelViewer({
           {/* Model controls panel - адаптивное расположение */}
           {(!isMobile || showControls) && (
             <div className={`${isMobile ? "absolute bottom-16 right-4 z-10" : "absolute left-4 top-4 z-10"}`}>
-              <ModelControls
+              {/* <ModelControls
                 scale={modelScale}
                 setScale={updateModelScale}
                 position={modelPosition}
@@ -551,7 +652,7 @@ export default function AdjustableModelViewer({
                 onReset={resetModel}
                 onFitToView={() => fitModelToView()}
                 isMobile={isMobile}
-              />
+              /> */}
             </div>
           )}
         </>
@@ -562,20 +663,24 @@ export default function AdjustableModelViewer({
         <div className="w-full h-full">
           <Canvas
             key={`canvas-${currentVariant}`} // Добавляем ключ для пересоздания Canvas при смене варианта
-            className="bg-white"
+            className="bg-black"
+            shadows
             gl={{
               antialias: true,
               alpha: false,
               powerPreference: "default",
               stencil: false,
               depth: true,
-              
+              onContextLost: () => {
+                console.error("WebGL context lost in renderer")
+                setWebGLContextLost(true)
+              },
             }}
             dpr={1}
             onCreated={({ gl }) => {
               console.log("Canvas created")
-              // Устанавливаем белый фон
-              gl.setClearColor("#ffffff", 1)
+              // Устанавливаем черный фон
+              gl.setClearColor("#000000", 1)
               canvasRef.current = gl.domElement
             }}
             onError={(error) => {
@@ -583,15 +688,18 @@ export default function AdjustableModelViewer({
               setLoadError("Ошибка инициализации 3D сцены. Пожалуйста, обновите страницу.")
             }}
           >
-            {/* Компонент для установки белого фона */}
-            <ClearBackground />
+            {/* Компонент для установки черного фона */}
+            <BlackBackground />
 
             <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
 
-            {/* Базовое освещение - адаптировано для белого фона */}
-            <ambientLight intensity={1.0} />
-            <directionalLight position={[10, 10, 5]} intensity={0.8} />
-            <directionalLight position={[-10, -10, -5]} intensity={0.2} />
+            {/* Базовое освещение - адаптировано для черного фона */}
+            <ambientLight intensity={0.7} />
+            <directionalLight position={[10, 10, 5]} intensity={1.0} castShadow />
+            <directionalLight position={[-10, -10, -5]} intensity={0.3} />
+
+            {/* Добавляем серый пол толщиной 2 мм */}
+            <Floor />
 
             <Suspense fallback={<Loader />}>
               <Model
@@ -601,7 +709,11 @@ export default function AdjustableModelViewer({
                 onLoad={handleModelLoad}
                 onError={handleModelError}
               />
-              <CameraControls cameraPosition={cameraPosition} onCameraChange={handleCameraChange} />
+              <CameraControls
+                cameraPosition={cameraPosition}
+                onCameraChange={handleCameraChange}
+                onDoubleTap={handleDoubleTap}
+              />
             </Suspense>
           </Canvas>
         </div>
@@ -609,7 +721,7 @@ export default function AdjustableModelViewer({
 
       {/* Добавим отладочную информацию */}
       {process.env.NODE_ENV === "development" && !showFallback && (
-        <div className="absolute bottom-4 left-4 z-10 bg-white/80 p-2 rounded text-xs">
+        <div className="absolute bottom-4 left-4 z-10 bg-black/80 p-2 rounded text-xs text-gray-300">
           <div>Модель загружена: {modelLoaded ? "Да" : "Нет"}</div>
           <div>Вариант: {currentVariant}</div>
           <div>Масштаб: {modelScale.toFixed(2)}</div>
