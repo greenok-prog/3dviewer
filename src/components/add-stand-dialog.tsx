@@ -141,8 +141,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       if (files.construction) {
         uploadFormData.append("constructionFile", files.construction)
       }
-      uploadFormData.append('name', formData.name)
-      uploadFormData.append('description', formData.description)
+
       uploadFormData.append("designFile", files.design)
 
       if (files.thumbnail) {
@@ -156,7 +155,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       })
 
       if (!uploadResponse.ok) {
-        throw new Error("Ошибка загрузки файлов")
+        throw new Error("Ошибка загруз��и файлов")
       }
 
       const uploadData = await uploadResponse.json()

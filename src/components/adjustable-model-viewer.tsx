@@ -62,7 +62,7 @@ function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
 // Компонент для пола
 function Floor() {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow>
       <planeGeometry args={[100, 100]} />
       <meshStandardMaterial color="#6b6b6b" roughness={1} metalness={0.2} />
     </mesh>
@@ -83,9 +83,7 @@ function Model({
   onLoad?: (scene: THREE.Group) => void
   onError?: (error: any) => void
 }) {
-  const { scene } = useGLTF(url, undefined, (error) => {
-    if (onError) onError(error)
-  })
+  const { scene } = useGLTF(url, undefined)
   const modelRef = useRef<THREE.Group>(null)
 
   // Простое клонирование сцены
@@ -673,13 +671,10 @@ export default function AdjustableModelViewer({
             gl={{
               antialias: true,
               alpha: false,
-              powerPreference: "default",
+              powerPreference: "high-performance",
               stencil: false,
               depth: true,
-              onContextLost: () => {
-                console.error("WebGL context lost in renderer")
-                setWebGLContextLost(true)
-              },
+              
             }}
             dpr={1}
             onCreated={({ gl }) => {
@@ -699,7 +694,7 @@ export default function AdjustableModelViewer({
             <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
 
             {/* Базовое освещение - адаптировано для черного фона */}
-            <ambientLight intensity={0.8} />
+            <ambientLight intensity={1} />
             <directionalLight position={[10, 10, 5]} intensity={1.0} castShadow />
             <directionalLight position={[-10, -10, -5]} intensity={0.3} />
 

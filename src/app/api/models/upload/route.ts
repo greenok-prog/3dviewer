@@ -1,35 +1,56 @@
-import { put } from "@vercel/blob"
-import { NextResponse } from "next/server"
+import { type NextRequest, NextResponse } from "next/server"
 import { nanoid } from "nanoid"
+import fs from "fs"
+import path from "path"
+import { writeFile } from "fs/promises"
 
-export async function POST(request: Request) {
+// Базовая директория для хранения файлов
+const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads")
+
+// Убедимся, что директория существует
+if (!fs.existsSync(UPLOAD_DIR)) {
+  fs.mkdirSync(UPLOAD_DIR, { recursive: true })
+}
+
+// Функция для сохранения файла
+async function saveFile(file: File, subdir = ""): Promise<string> {
+  // Создаем поддиректорию, если она указана
+  const targetDir = path.join(UPLOAD_DIR, subdir)
+  if (!fs.existsSync(targetDir)) {
+    fs.mkdirSync(targetDir, { recursive: true })
+  }
+
+  // Генерируем уникальное имя файла
+  const fileExt = path.extname(file.name || ".bin")
+  const fileName = `${nanoid()}${fileExt}`
+  const targetPath = path.join(targetDir, fileName)
+
+  // Сохраняем файл
+  const bytes = await file.arrayBuffer()
+  const buffer = Buffer.from(bytes)
+  await writeFile(targetPath, buffer)
+
+  // Возвращаем относительный путь к файлу (для URL)
+  return `/uploads/${subdir ? subdir + "/" : ""}${fileName}`
+}
+
+export async function POST(request: NextRequest) {
   try {
-    const formData = await request.formData()
-    const file = formData.get("file") as File
-    const constructionFile = formData.get("constructionFile") as File | null
-    const designFile = formData.get("designFile") as File | null
-    const thumbnail = formData.get("thumbnail") as File | null
-
-    if (!file) {
-      return NextResponse.json({ error: "Файл не найден" }, { status: 400 })
-    }
-
-    // Получаем токен из переменных окружения
-    const token = process.env.BLOB_READ_WRITE_TOKEN
-
-    if (!token) {
-      return NextResponse.json({ error: "Токен Blob не настроен" }, { status: 500 })
-    }
-
     // Генерируем уникальный ID для модели
     const modelId = nanoid()
 
-    // Загружаем основной файл модели
-    const mainFileBlob = await put(`models/${modelId}/${file.name}`, file, {
-      access: "public",
-      addRandomSuffix: false,
-      token: token,
-    })
+    // Получаем данные формы
+    const formData = await request.formData()
+
+    // Получаем файлы из формы
+    const mainFile = formData.get("file") as File | null
+    const constructionFile = formData.get("constructionFile") as File | null
+    const designFile = formData.get("designFile") as File | null
+    const thumbnailFile = formData.get("thumbnail") as File | null
+
+    if (!mainFile) {
+      return NextResponse.json({ error: "Файл не найден" }, { status: 400 })
+    }
 
     // Объект для хранения URL всех файлов
     const urls: {
@@ -38,40 +59,25 @@ export async function POST(request: Request) {
       design?: string
       thumbnail?: string
     } = {
-      main: mainFileBlob.url,
+      main: "",
     }
 
-    // Загружаем файл конструкции, если он есть
+    // Сохраняем основной файл модели
+    urls.main = await saveFile(mainFile, `models/${modelId}`)
+
+    // Сохраняем файл конструкции, если он есть
     if (constructionFile) {
-      const constructionBlob = await put(`models/${modelId}/construction/${constructionFile.name}`, constructionFile, {
-        access: "public",
-        addRandomSuffix: false,
-        token: token,
-      })
-      urls.construction = constructionBlob.url
+      urls.construction = await saveFile(constructionFile, `models/${modelId}/construction`)
     }
 
-    // Загружаем файл дизайна, если он есть
+    // Сохраняем файл дизайна, если он есть
     if (designFile) {
-      const designBlob = await put(`models/${modelId}/design/${designFile.name}`, designFile, {
-        access: "public",
-        addRandomSuffix: false,
-        token: token,
-      })
-      urls.design = designBlob.url
+      urls.design = await saveFile(designFile, `models/${modelId}/design`)
     }
 
-    // Загружаем миниатюру, если она есть
-    if (thumbnail) {
-      const thumbnailBlob = await put(`models/${modelId}/thumbnail/${thumbnail.name}`, thumbnail, {
-        access: "public",
-        addRandomSuffix: false,
-        token: token,
-      })
-      urls.thumbnail = thumbnailBlob.url
-    } else {
-      // Если миниатюра не предоставлена, используем заглушку
-      urls.thumbnail = `/api/models/${modelId}/thumbnail`
+    // Сохраняем миниатюру, если она есть
+    if (thumbnailFile) {
+      urls.thumbnail = await saveFile(thumbnailFile, `models/${modelId}/thumbnail`)
     }
 
     return NextResponse.json({
@@ -84,6 +90,4 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Ошибка загрузки файла" }, { status: 500 })
   }
 }
-
-// Удаляем export const config, так как это не нужно в App Router
 

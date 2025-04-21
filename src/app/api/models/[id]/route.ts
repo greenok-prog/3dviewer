@@ -1,79 +1,55 @@
-import { NextResponse } from "next/server"
-import { list, del } from "@vercel/blob"
+import { type NextRequest, NextResponse } from "next/server"
+import { getModelById, deleteModel } from "@/lib/db"
+import { deleteModelFiles } from "@/lib/file-storage"
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+// Получение информации о модели по ID
+export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const modelId = params.id
+    const model = getModelById(modelId)
 
-    // Получаем токен из переменных окружения
-    const token = process.env.BLOB_READ_WRITE_TOKEN
-
-    if (!token) {
-      return NextResponse.json({ error: "Токен Blob не настроен" }, { status: 500 })
-    }
-
-    // Получаем список всех файлов из Blob Storage для данной модели
-    const { blobs } = await list({ prefix: `models/${modelId}/`, token })
-
-    if (blobs.length === 0) {
+    if (!model) {
       return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
     }
 
-    // Находим основной файл модели и варианты
-    const mainFile = blobs.find(
-      (blob) =>
-        !blob.pathname.includes("/construction/") &&
-        !blob.pathname.includes("/design/") &&
-        !blob.pathname.includes("/thumbnail/"),
-    )
-    const constructionFile = blobs.find((blob) => blob.pathname.includes("/construction/"))
-    const designFile = blobs.find((blob) => blob.pathname.includes("/design/"))
-    const thumbnailFile = blobs.find((blob) => blob.pathname.includes("/thumbnail/"))
-
-    if (!mainFile) {
-      return NextResponse.json({ error: "Основной файл модели не найден" }, { status: 404 })
-    }
-
-    const model = {
-      id: modelId,
-      name: mainFile.pathname.split("/").pop() || "Неизвестная модель",
-      description: "Загруженная 3D модель",
-      url: mainFile.url,
-      thumbnailUrl: thumbnailFile ? thumbnailFile.url : `/api/models/${modelId}/thumbnail`,
-      createdAt: mainFile.uploadedAt,
-      updatedAt: mainFile.uploadedAt,
-      isPublic: true,
+    // Преобразуем данные из БД в формат API
+    const formattedModel = {
+      id: model.id,
+      name: model.name,
+      description: model.description,
+      url: model.main_file_path,
+      thumbnailUrl: model.thumbnail_path || `/api/models/${model.id}/thumbnail`,
+      createdAt: model.created_at,
+      updatedAt: model.updated_at,
+      isPublic: Boolean(model.is_public),
       variants: {
-        construction: constructionFile ? constructionFile.url : undefined,
-        design: designFile ? designFile.url : undefined,
+        construction: model.construction_file_path,
+        design: model.design_file_path,
       },
     }
 
-    return NextResponse.json({ model })
+    return NextResponse.json({ model: formattedModel })
   } catch (error) {
     console.error("Ошибка получения информации о модели:", error)
     return NextResponse.json({ error: "Ошибка получения информации о модели" }, { status: 500 })
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+// Удаление модели
+export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
     const modelId = params.id
+    const model = getModelById(modelId)
 
-    // Получаем токен из переменных окружения
-    const token = process.env.BLOB_READ_WRITE_TOKEN
-
-    if (!token) {
-      return NextResponse.json({ error: "Токен Blob не настроен" }, { status: 500 })
+    if (!model) {
+      return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
     }
 
-    // Получаем список всех файлов модели
-    const { blobs } = await list({ prefix: `models/${modelId}/`, token })
+    // Удаляем файлы модели
+    deleteModelFiles(modelId)
 
-    // Удаляем все файлы модели
-    for (const blob of blobs) {
-      await del(blob.url, { token })
-    }
+    // Удаляем запись из базы данных
+    deleteModel(modelId)
 
     return NextResponse.json({
       success: true,
