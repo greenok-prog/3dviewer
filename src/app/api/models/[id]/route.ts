@@ -2,17 +2,15 @@ import { type NextRequest, NextResponse } from "next/server"
 import { getModelById, deleteModel } from "@/lib/db"
 import { deleteModelFiles } from "@/lib/file-storage"
 
-// Получение информации о модели по ID
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, context: { params: { id: string } }) {
   try {
-    const modelId = params.id
+    const modelId = context.params.id
     const model = getModelById(modelId)
 
     if (!model) {
       return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
     }
 
-    // Преобразуем данные из БД в формат API
     const formattedModel = {
       id: model.id,
       name: model.name,
@@ -35,20 +33,16 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
   }
 }
 
-// Удаление модели
-export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, context: { params: { id: string } }) {
   try {
-    const modelId = params.id
+    const modelId = context.params.id
     const model = getModelById(modelId)
 
     if (!model) {
       return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
     }
 
-    // Удаляем файлы модели
     deleteModelFiles(modelId)
-
-    // Удаляем запись из базы данных
     deleteModel(modelId)
 
     return NextResponse.json({
@@ -60,4 +54,3 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     return NextResponse.json({ error: "Ошибка удаления модели" }, { status: 500 })
   }
 }
-
