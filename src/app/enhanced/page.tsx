@@ -1,3 +1,4 @@
+"use client"
 import AdjustableModelViewer from "@/components/adjustable-model-viewer"
 
 export default function EnhancedViewerPage() {

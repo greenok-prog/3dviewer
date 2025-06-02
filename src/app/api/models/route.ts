@@ -3,9 +3,7 @@ import { nanoid } from "nanoid";
 import { getAllModels, createModel } from "@/lib/db";
 
 // Получение списка всех моделей
-export async function GET( request: Request,
-  { params }: { params: { id: string } }) {
-    const { id } = params;
+export async function GET(request: NextRequest) {
   try {
     const models = await getAllModels();
 

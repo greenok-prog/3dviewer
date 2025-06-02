@@ -299,22 +299,6 @@ function CameraControls({
         enablePan={true}
         autoRotate={false}
       />
-
-      {/* <Html position={[-1, -1, 0]} distanceFactor={10} zIndexRange={[100, 0]}>
-        <Card className="p-2 bg-black/80 backdrop-blur-sm text-white border-gray-700">
-          <div className="flex gap-2">
-            <Button size="icon" variant="outline" className="border-gray-700 hover:bg-gray-800" onClick={handleZoomIn}>
-              <ZoomIn className="h-4 w-4" />
-            </Button>
-            <Button size="icon" variant="outline" className="border-gray-700 hover:bg-gray-800" onClick={handleZoomOut}>
-              <ZoomOut className="h-4 w-4" />
-            </Button>
-            <Button size="icon" variant="outline" className="border-gray-700 hover:bg-gray-800" onClick={handleReset}>
-              <RotateCcw className="h-4 w-4" />
-            </Button>
-          </div>
-        </Card>
-      </Html> */}
     </>
   )
 }
@@ -473,10 +457,12 @@ export default function AdjustableModelViewer({
     }
 
     // Добавляем слушатель события потери контекста
-    window.addEventListener("webglcontextlost", handleContextLost, false)
+    if(typeof window !== 'undefined'){
+      window.addEventListener("webglcontextlost", handleContextLost, false)
 
-    return () => {
-      window.removeEventListener("webglcontextlost", handleContextLost)
+      return () => {
+        window.removeEventListener("webglcontextlost", handleContextLost)
+      }
     }
   }, [])
 
@@ -594,7 +580,9 @@ export default function AdjustableModelViewer({
     setAutoFitApplied(false)
 
     // Перезагружаем страницу, так как восстановление контекста может быть ненадежным
+   if(typeof window !== 'undefined'){
     window.location.reload()
+   }
   }
 
   // Определяем, нужно ли показывать запасной вариант
@@ -617,7 +605,7 @@ export default function AdjustableModelViewer({
             <Button
               variant="outline"
               className="mt-4 border-red-700 hover:bg-red-800"
-              onClick={() => window.location.reload()}
+              onClick={() => typeof window !== 'undefined' ? window?.location.reload() : {}}
             >
               Попробовать снова
             </Button>
@@ -655,15 +643,6 @@ export default function AdjustableModelViewer({
           {/* Model controls panel - адаптивное расположение */}
           {(!isMobile || showControls) && (
             <div className={`absolute ${isMobile ? "bottom-16 right-4" : "left-4 top-4"} z-10`}>
-              {/* <ModelControls
-                scale={modelScale}
-                setScale={updateModelScale}
-                position={modelPosition}
-                setPosition={setModelPosition}
-                onReset={resetModel}
-                onFitToView={() => fitModelToView()}
-                isMobile={isMobile}
-              /> */}
             </div>
           )}
         </>
@@ -684,7 +663,7 @@ export default function AdjustableModelViewer({
               depth: true,
               precision: "highp",
             }}
-            dpr={window.devicePixelRatio || 1} // Use device pixel ratio for better quality
+            dpr={ typeof window !== 'undefined' ? window.devicePixelRatio : 1 || 1} // Use device pixel ratio for better quality
             onCreated={({ gl }) => {
               console.log("Canvas created")
               // Set black background

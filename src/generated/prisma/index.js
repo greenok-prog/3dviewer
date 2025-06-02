@@ -164,18 +164,17 @@ const config = {
     "db"
   ],
   "activeProvider": "postgresql",
-  "postinstall": false,
   "inlineDatasources": {
     "db": {
       "url": {
         "fromEnvVar": "DATABASE_URL",
-        "value": null
+        "value": "prisma+postgres://accelerate.prisma-data.net/?api_key=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJhcGlfa2V5IjoiMDFKV1FOMFNLUFdaU1lNTUNFN01DV0JQMVoiLCJ0ZW5hbnRfaWQiOiIzOTExYjY5MWNhYWNiNThiYTQ5YTYwYjY2ZWZhYWExZTMyZWI0YTFmMjhmODcwODgyNDg5NzAxYTg5OThmNjYxIiwiaW50ZXJuYWxfc2VjcmV0IjoiYTE2MDU0NGYtNThkOC00NTBlLTlmZmEtNjMwNzUyYzM1ZGY1In0.u3HDOHZNogPTJcyd4L7AuISIU7tdkfSlEnVIirKgo9E"
       }
     }
   },
   "inlineSchema": "// This is your Prisma schema file,\n// learn more about it in the docs: https://pris.ly/d/prisma-schema\n\n// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?\n// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init\n\ngenerator client {\n  provider = \"prisma-client-js\"\n  output   = \"../src/generated/prisma\"\n}\n\ndatasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}\n\nmodel Model {\n  id                     String   @id @default(cuid())\n  name                   String\n  description            String?\n  main_file_path         String\n  thumbnail_path         String?\n  construction_file_path String?\n  design_file_path       String?\n  is_public              Boolean  @default(false)\n  created_at             DateTime @default(now())\n  updated_at             DateTime @updatedAt\n}\n",
   "inlineSchemaHash": "08e34f751a223e105816087a2e4941fdd450db9d298c42eb5f418ee9795e49d3",
-  "copyEngine": true
+  "copyEngine": false
 }
 
 const fs = require('fs')
@@ -212,9 +211,3 @@ const PrismaClient = getPrismaClient(config)
 exports.PrismaClient = PrismaClient
 Object.assign(exports, Prisma)
 
-// file annotations for bundling tools to include these files
-path.join(__dirname, "query_engine-windows.dll.node");
-path.join(process.cwd(), "src/generated/prisma/query_engine-windows.dll.node")
-// file annotations for bundling tools to include these files
-path.join(__dirname, "schema.prisma");
-path.join(process.cwd(), "src/generated/prisma/schema.prisma")
