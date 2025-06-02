@@ -231,11 +231,12 @@ function CameraControls({
           // Нормализуем координаты
           const canvas = gl.domElement
           const rect = canvas.getBoundingClientRect()
-          const x = ((touchPosition.x - rect.left) / rect.width) * 2 - 1
+          const x = +(((touchPosition.x - rect.left) / rect.width) * 2 - 1)
           const y = -((touchPosition.y - rect.top) / rect.height) * 2 + 1
+          const pointer = new THREE.Vector2(x, y)
 
           // Устанавливаем raycaster
-          raycaster.setFromCamera({ x, y }, camera)
+          raycaster.setFromCamera(pointer, camera)
 
           // Проверяем пересечения с объектами сцены
           const intersects = raycaster.intersectObjects(scene.children, true)

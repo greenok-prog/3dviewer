@@ -2,9 +2,10 @@ import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { deleteModelFiles } from "@/lib/file-storage"
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest,
+  context: { params: Promise<{ id: string }> }) {
   try {
-    const modelId = params.id
+    const {id:modelId} = await context.params
 
     const model = await prisma.model.findUnique({
       where: { id: modelId },
@@ -36,12 +37,13 @@ export async function GET(request: Request, { params }: { params: { id: string }
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest,
+  context: { params:  Promise<{ id: string }> }) {
   try {
-    const modelId = params.id
+    const {id} = await context.params
 
     const model = await prisma.model.findUnique({
-      where: { id: modelId },
+      where: { id: id },
     })
 
     if (!model) {
@@ -49,16 +51,16 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     }
 
     // Удаление файлов с диска (если используется)
-    await deleteModelFiles(modelId)
+    deleteModelFiles(id)
 
     // Удаление записи из базы
     await prisma.model.delete({
-      where: { id: modelId },
+      where: { id: id },
     })
 
     return NextResponse.json({
       success: true,
-      message: `Модель ${modelId} успешно удалена`,
+      message: `Модель ${id} успешно удалена`,
     })
   } catch (error) {
     console.error("Ошибка удаления модели:", error)

@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest,
+  context: { params: any }) {
   try {
-    const modelId = params.id
+    const modelId = context.params.id
 
     // Возвращаем URL заглушки с динамически подставляемым текстом
     return NextResponse.json({
