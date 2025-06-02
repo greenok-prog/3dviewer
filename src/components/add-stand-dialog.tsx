@@ -133,6 +133,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
     try {
       // Создаем FormData для загрузки файлов
       const uploadFormData = new FormData()
+      uploadFormData.append("name", formData.name)
 
       // Используем файл дизайна как основной файл, если нет файла конструкции
       const mainFile = files.construction || files.design
@@ -155,29 +156,29 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       })
 
       if (!uploadResponse.ok) {
-        throw new Error("Ошибка загруз��и файлов")
+        throw new Error("Ошибка загрузкии файлов")
       }
 
       const uploadData = await uploadResponse.json()
 
       // Сохраняем метаданные модели
-      const modelResponse = await fetch("/api/models", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          description: formData.description,
-          isPublic: true,
-          urls: uploadData.urls,
-          modelId: uploadData.modelId,
-        }),
-      })
+      // const modelResponse = await fetch("/api/models", {
+      //   method: "POST",
+      //   headers: {
+      //     "Content-Type": "application/json",
+      //   },
+      //   body: JSON.stringify({
+      //     name: formData.name,
+      //     description: formData.description,
+      //     isPublic: true,
+      //     urls: uploadData.urls,
+      //     modelId: uploadData.modelId,
+      //   }),
+      // })
 
-      if (!modelResponse.ok) {
-        throw new Error("Ошибка сохранения метаданных модели")
-      }
+      // if (!modelResponse.ok) {
+      //   throw new Error("Ошибка сохранения метаданных модели")
+      // }
 
       // Закрываем диалог и сбрасываем форму
       setOpen(false)

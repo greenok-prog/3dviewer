@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 export default function Home() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-between bg-black">
-      <Button className="absolute l-0 t-0">Все модели</Button>
+     
       <Suspense
         fallback={
           <div className="w-full h-screen flex items-center justify-center bg-black">

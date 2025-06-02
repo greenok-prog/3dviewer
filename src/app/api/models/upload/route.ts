@@ -3,6 +3,7 @@ import { nanoid } from "nanoid"
 import fs from "fs"
 import path from "path"
 import { writeFile } from "fs/promises"
+import { prisma } from "@/lib/prisma"
 
 // Базовая директория для хранения файлов
 const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads")
@@ -80,6 +81,22 @@ export async function POST(request: NextRequest) {
       urls.thumbnail = await saveFile(thumbnailFile, `models/${modelId}/thumbnail`)
     }
 
+    // Сохраняем модель в базе данных
+    await prisma.model.create({
+      data: {
+        id: modelId,
+        name: formData.get("name") as string,
+        description: formData.get("description") as string,
+        main_file_path: urls.main,
+        construction_file_path: urls.construction || null,
+        design_file_path: urls.design || null,
+        thumbnail_path: urls.thumbnail || null,
+        is_public: true,  // или можно установить по аналогии с передаваемыми данными
+        created_at: new Date(),
+        updated_at: new Date(),
+      },
+    })
+
     return NextResponse.json({
       success: true,
       modelId,
@@ -90,4 +107,3 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Ошибка загрузки файла" }, { status: 500 })
   }
 }
-

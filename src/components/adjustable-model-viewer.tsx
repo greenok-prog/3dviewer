@@ -1,16 +1,14 @@
 "use client"
 
-import { Suspense, useState, useRef, useEffect, useMemo } from "react"
+import { Suspense, useRef, useEffect, useMemo, useState } from "react"
 import { Canvas, useThree } from "@react-three/fiber"
 import { OrbitControls, useGLTF, Html, useProgress, PerspectiveCamera } from "@react-three/drei"
 import * as THREE from "three"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { Info, ZoomIn, ZoomOut, RotateCcw, Settings, X, Loader2, RefreshCw, Layers } from "lucide-react"
-import ModelControls from "./model-controls"
-import { useMediaQuery } from "@/hooks/use-mobile"
-import { useRouter } from 'next/navigation'
+import { Info, Settings, X, Loader2, RefreshCw, Layers } from "lucide-react"
 import Link from "next/link"
+import { useMediaQuery } from "@/hooks/use-mobile"
 
 // Типы вариантов стенда
 export type StandVariant = "construction" | "design"
@@ -62,7 +60,7 @@ function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
 // Компонент для пола
 function Floor() {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow={false}>
       <planeGeometry args={[100, 100]} />
       <meshStandardMaterial color="#6b6b6b" roughness={1} metalness={0.2} />
     </mesh>
@@ -96,26 +94,32 @@ function Model({
     if (onLoad && clonedScene) {
       console.log("Model loaded, applying visibility")
 
-      // Убедимся, что модель видима
+      // Ensure the model is visible and disable shadows
       clonedScene.traverse((node) => {
         if (node instanceof THREE.Mesh) {
           node.visible = true
-          node.castShadow = true
-          node.receiveShadow = true
+          node.castShadow = false
+          node.receiveShadow = false
 
-          // Упрощаем материалы для стабильности
+          // Improve material quality to fix ribbed textures
           if (node.material) {
             if (Array.isArray(node.material)) {
               node.material.forEach((mat) => {
-                // Убедимся, что материал видим
+                // Ensure material is visible and smooth
                 mat.transparent = false
                 mat.opacity = 1
+                mat.roughness = 0.5
+                mat.flatShading = false
+               
                 mat.needsUpdate = true
               })
             } else {
-              // Убедимся, что материал видим
+              // Ensure material is visible and smooth
               node.material.transparent = false
               node.material.opacity = 1
+              node.material.roughness = 0.5
+              node.material.flatShading = false
+            
               node.material.needsUpdate = true
             }
           }
@@ -158,7 +162,7 @@ function Loader() {
   )
 }
 
-// ��онтролы камеры с возможностью сохранения/восстановления позиции
+// онтролы камеры с возможностью сохранения/восстановления позиции
 function CameraControls({
   cameraPosition,
   onCameraChange,
@@ -328,32 +332,36 @@ function BlackBackground() {
 
 function InfoPanel() {
   const [showInfo, setShowInfo] = useState(false)
-  
+
   return (
     <div className="">
       <div className="flex">
-      <Button   className="absolute right-16 top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border"><Link className="" href="/models">Все модели</Link></Button>
-      <Button
-        variant="outline"
-        size="icon"
-        className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white absolute top-4 right-4 z-10"
-        onClick={() => setShowInfo(!showInfo)}
-      >
-        <Info className="h-4 w-4" />
-      </Button>
+        <Button className="absolute right-16 top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border">
+          <Link className="" href="/models">
+            Все модели
+          </Link>
+        </Button>
+        <Button
+          variant="outline"
+          size="icon"
+          className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white absolute top-4 right-4 z-10"
+          onClick={() => setShowInfo(!showInfo)}
+        >
+          <Info className="h-4 w-4" />
+        </Button>
 
-      {showInfo && (
-        <Card className="p-4 mt-2 w-64 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
-          <h3 className="font-medium mb-2">Управление просмотром:</h3>
-          <ul className="text-sm space-y-1 text-gray-300">
-            <li>• Вращение: левая кнопка мыши</li>
-            <li>• Перемещение: правая кнопка мыши</li>
-            <li>• Масштабирование: колесо мыши</li>
-            <li>• Сенсорный экран: два пальца для масштабирования и вращения</li>
-            <li>• Двойной тап: приближение к точке</li>
-          </ul>
-        </Card>
-      )}
+        {showInfo && (
+          <Card className="p-4 mt-2 w-64 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
+            <h3 className="font-medium mb-2">Управление просмотром:</h3>
+            <ul className="text-sm space-y-1 text-gray-300">
+              <li>• Вращение: левая кнопка мыши</li>
+              <li>• Перемещение: правая кнопка мыши</li>
+              <li>• Масштабирование: колесо мыши</li>
+              <li>• Сенсорный экран: два пальца для масштабирования и вращения</li>
+              <li>• Двойной тап: приближение к точке</li>
+            </ul>
+          </Card>
+        )}
       </div>
     </div>
   )
@@ -646,7 +654,7 @@ export default function AdjustableModelViewer({
 
           {/* Model controls panel - адаптивное расположение */}
           {(!isMobile || showControls) && (
-            <div className={`${isMobile ? "absolute bottom-16 right-4 z-10" : "absolute left-4 top-4 z-10"}`}>
+            <div className={`absolute ${isMobile ? "bottom-16 right-4" : "left-4 top-4"} z-10`}>
               {/* <ModelControls
                 scale={modelScale}
                 setScale={updateModelScale}
@@ -665,22 +673,23 @@ export default function AdjustableModelViewer({
       {!showFallback && (
         <div className="w-full h-full">
           <Canvas
-            key={`canvas-${currentVariant}`} // Добавляем ключ для пересоздания Canvas при смене варианта
+            key={`canvas-${currentVariant}`}
             className="bg-black"
-            shadows
+            shadows={false}
             gl={{
               antialias: true,
               alpha: false,
               powerPreference: "high-performance",
               stencil: false,
               depth: true,
-              
+              precision: "highp",
             }}
-            dpr={1}
+            dpr={window.devicePixelRatio || 1} // Use device pixel ratio for better quality
             onCreated={({ gl }) => {
               console.log("Canvas created")
-              // Устанавливаем черный фон
+              // Set black background
               gl.setClearColor("#000000", 1)
+              // Enable texture filtering for smoother textures
               canvasRef.current = gl.domElement
             }}
             onError={(error) => {
@@ -693,13 +702,15 @@ export default function AdjustableModelViewer({
 
             <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
 
-            {/* Базовое освещение - адаптировано для черного фона */}
-            <ambientLight intensity={1} />
-            <directionalLight position={[10, 10, 5]} intensity={1.0} castShadow />
-            <directionalLight position={[-10, -10, -5]} intensity={0.3} />
+            {/* Completely shadowless lighting setup */}
+            <ambientLight intensity={2.0} />
+            <hemisphereLight args={["#ffffff", "#404040", 2.0]} />
+            <pointLight position={[10, 10, 10]} intensity={0.8} castShadow={false} />
+            <pointLight position={[-10, 10, -10]} intensity={0.8} castShadow={false} />
+            <pointLight position={[30, 10, 10]} intensity={1.0} castShadow={false} />
 
             {/* Добавляем серый пол толщиной 2 мм */}
-            <Floor  />
+            <Floor />
 
             <Suspense fallback={<Loader />}>
               <Model
@@ -731,4 +742,3 @@ export default function AdjustableModelViewer({
     </div>
   )
 }
-

@@ -1,13 +1,12 @@
-import { type NextRequest, NextResponse } from "next/server"
-import { nanoid } from "nanoid"
-import { getAllModels, createModel } from "@/lib/db"
+import { type NextRequest, NextResponse } from "next/server";
+import { nanoid } from "nanoid";
+import { getAllModels, createModel } from "@/lib/db";
 
 // Получение списка всех моделей
 export async function GET(request: NextRequest) {
   try {
-    const models = getAllModels()
+    const models = await getAllModels();
 
-    // Преобразуем данные из БД в формат API
     const formattedModels = models.map((model: any) => ({
       id: model.id,
       name: model.name,
@@ -21,29 +20,30 @@ export async function GET(request: NextRequest) {
         construction: model.construction_file_path,
         design: model.design_file_path,
       },
-    }))
+    }));
 
-    return NextResponse.json({ models: formattedModels })
+    return NextResponse.json({ models: formattedModels });
   } catch (error) {
-    console.error("Ошибка получения списка моделей:", error)
-    return NextResponse.json({ error: "Ошибка получения списка моделей" }, { status: 500 })
+    console.error("Ошибка получения списка моделей:", error);
+    return NextResponse.json({ error: "Ошибка получения списка моделей" }, { status: 500 });
   }
 }
 
 // Создание новой модели
 export async function POST(request: NextRequest) {
   try {
-    const data = await request.json()
-    const { name, description, isPublic, urls, modelId } = data
+    const data = await request.json();
+    const { name, description, isPublic, urls, modelId } = data;
 
+    // Валидация данных
     if (!name || !urls || !urls.main) {
-      return NextResponse.json({ error: "Недостаточно данных" }, { status: 400 })
+      return NextResponse.json({ error: "Недостаточно данных" }, { status: 400 });
     }
 
-    const id = modelId || nanoid()
+    const id = modelId || nanoid();
 
     // Сохраняем модель в базу данных
-    createModel({
+    await createModel({
       id,
       name,
       description,
@@ -52,9 +52,8 @@ export async function POST(request: NextRequest) {
       construction_file_path: urls.construction,
       design_file_path: urls.design,
       is_public: isPublic,
-    })
+    });
 
-    // Формируем ответ
     const model = {
       id,
       name,
@@ -68,15 +67,11 @@ export async function POST(request: NextRequest) {
         construction: urls.construction,
         design: urls.design,
       },
-    }
+    };
 
-    return NextResponse.json({
-      success: true,
-      model,
-    })
+    return NextResponse.json({ success: true, model });
   } catch (error) {
-    console.error("Ошибка сохранения модели:", error)
-    return NextResponse.json({ error: "Ошибка сохранения модели" }, { status: 500 })
+    console.error("Ошибка сохранения модели:", error);
+    return NextResponse.json({ error: "Ошибка сохранения модели" }, { status: 500 });
   }
 }
-

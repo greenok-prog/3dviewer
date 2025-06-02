@@ -31,9 +31,12 @@ export function deleteFile(filePath: string): boolean {
 export function deleteModelFiles(modelId: string): void {
   const modelDir = path.join(UPLOAD_DIR, "models", modelId)
 
-  if (fs.existsSync(modelDir)) {
-    // Рекурсивно удаляем директорию с файлами модели
-    fs.rmSync(modelDir, { recursive: true, force: true })
+  try {
+    if (fs.existsSync(modelDir)) {
+      // Рекурсивно удаляем директорию с файлами модели
+      fs.rmSync(modelDir, { recursive: true, force: true })
+    }
+  } catch (error) {
+    console.error("Ошибка при удалении файлов модели:", error)
   }
 }
-
