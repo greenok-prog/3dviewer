@@ -2,9 +2,9 @@ import { type NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { deleteModelFiles } from "@/lib/file-storage"
 
-export async function GET(request: NextRequest, context: { params: { id: string } }) {
+export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
-    const modelId = context.params.id
+    const modelId = params.id
 
     const model = await prisma.model.findUnique({
       where: { id: modelId },
@@ -36,9 +36,9 @@ export async function GET(request: NextRequest, context: { params: { id: string 
   }
 }
 
-export async function DELETE(request: NextRequest, context: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
-    const modelId = context.params.id
+    const modelId = params.id
 
     const model = await prisma.model.findUnique({
       where: { id: modelId },
