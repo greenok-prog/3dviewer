@@ -6,6 +6,7 @@
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
+    "postinstall": "prisma generate",
     "lint": "next lint",
     "init-db": "node -r ts-node/register scripts/init-db.ts",
     "init-db-js": "node scripts/init-db.js"
