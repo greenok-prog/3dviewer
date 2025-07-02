@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   eslint:{
     ignoreDuringBuilds: true,
   },
+  basePath: "/viewer",
+  assetPrefix: "/viewer",
   
   // typescript: {
   //   ignoreBuildErrors: true,
