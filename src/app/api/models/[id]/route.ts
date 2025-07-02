@@ -1,61 +1,43 @@
-import { type NextRequest, NextResponse } from "next/server"
+import { deleteModelFiles, getModelFileUrl } from "@/lib/file-storage"
 import { prisma } from "@/lib/prisma"
-import { deleteModelFiles } from "@/lib/file-storage"
+import { NextRequest, NextResponse } from "next/server"
+import path from "path"
 
-export async function GET(request: NextRequest,
-  context: { params: Promise<{ id: string }> }) {
-  try {
-    const {id:modelId} = await context.params
+export async function GET(request: NextRequest, { params } : { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const model = await prisma.model.findUnique({ where: { id } })
 
-    const model = await prisma.model.findUnique({
-      where: { id: modelId },
-    })
+  if (!model) return NextResponse.json({ error: "Model not found" }, { status: 404 })
 
-    if (!model) {
-      return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
-    }
-
-    const formattedModel = {
-      id: model.id,
-      name: model.name,
-      description: model.description,
+    const response = {
+      ...model,
       url: model.main_file_path,
-      thumbnailUrl: model.thumbnail_path || `/api/models/${model.id}/thumbnail`,
-      createdAt: model.created_at,
-      updatedAt: model.updated_at,
-      isPublic: model.is_public,
       variants: {
         construction: model.construction_file_path,
         design: model.design_file_path,
       },
+      thumbnail: model.thumbnail_path,
     }
 
-    return NextResponse.json({ model: formattedModel })
-  } catch (error) {
-    console.error("Ошибка получения информации о модели:", error)
-    return NextResponse.json({ error: "Ошибка получения информации о модели" }, { status: 500 })
-  }
+  return NextResponse.json({ model: response })
 }
 
-export async function DELETE(request: NextRequest,
-  context: { params:  Promise<{ id: string }> }) {
-  try {
-    const {id} = await context.params
+export async function DELETE(request: NextRequest, { params } : { params: Promise<{ id: string }> }) {
+  const { id } = await params
 
+  try {
     const model = await prisma.model.findUnique({
-      where: { id: id },
+      where: { id },
     })
 
     if (!model) {
       return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
     }
 
-    // Удаление файлов с диска (если используется)
-    deleteModelFiles(id)
+    await deleteModelFiles(id)
 
-    // Удаление записи из базы
     await prisma.model.delete({
-      where: { id: id },
+      where: { id },
     })
 
     return NextResponse.json({

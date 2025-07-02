@@ -100,80 +100,64 @@ export default function ModelUploadForm() {
     }
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-  
-    if (!files.main) {
-      setError("Необходимо загрузить основной файл модели")
-      return
-    }
-  
-    if (!formData.name) {
-      setError("Необходимо указать название модели")
-      return
-    }
-  
-    setIsUploading(true)
-    setError(null)
-  
-    try {
-      const uploadFormData = new FormData()
-      uploadFormData.append("file", files.main)
-  
-      if (files.construction) {
-        uploadFormData.append("constructionFile", files.construction)
-      }
-  
-      if (files.design) {
-        uploadFormData.append("designFile", files.design)
-      }
-  
-      if (files.thumbnail) {
-        uploadFormData.append("thumbnail", files.thumbnail)
-      }
-  
-      // Проверка успешности загрузки файлов
-      const uploadResponse = await fetch("/api/models/upload", {
-        method: "POST",
-        body: uploadFormData,
-      })
-  
-      if (!uploadResponse.ok) {
-        throw new Error("Ошибка загрузки файлов")
-      }
-  
-      const uploadData = await uploadResponse.json()
-  
-      // Сохранение метаданных модели
-      const modelResponse = await fetch("/api/models", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: formData.name,
-          description: formData.description,
-          isPublic: formData.isPublic,
-          urls: uploadData.urls,
-          modelId: uploadData.modelId,
-        }),
-      })
-  
-      if (!modelResponse.ok) {
-        throw new Error("Ошибка сохранения метаданных модели")
-      }
-  
-      const modelData = await modelResponse.json()
-  
-      // Перенаправление на страницу модели
-      router.push(`/models/${modelData.model.id}`)
-    } catch (err) {
-      console.error("Ошибка загрузки:", err)
-      setError(err instanceof Error ? err.message : "Произошла ошибка при загрузке модели")
-    } finally {
-      setIsUploading(false)
-    }
+ const handleSubmit = async (e: React.FormEvent) => {
+  e.preventDefault()
+
+  if (!files.main) {
+    setError("Необходимо загрузить основной файл модели")
+    return
   }
+
+  if (!formData.name) {
+    setError("Необходимо указать название модели")
+    return
+  }
+
+  setIsUploading(true)
+  setError(null)
+
+  try {
+    const uploadFormData = new FormData()
+    uploadFormData.append("file", files.main)
+
+    if (files.construction) {
+      uploadFormData.append("constructionFile", files.construction)
+    }
+
+    if (files.design) {
+      uploadFormData.append("file", files.design)
+    }
+
+    if (files.thumbnail) {
+      uploadFormData.append("thumbnail", files.thumbnail)
+    }
+
+    // Добавляем текстовые поля
+    uploadFormData.append("name", formData.name)
+    uploadFormData.append("description", formData.description || "")
+    uploadFormData.append("isPublic", String(formData.isPublic))
+
+    const uploadResponse = await fetch("/api/models/upload", {
+      method: "POST",
+      body: uploadFormData,
+    })
+
+    if (!uploadResponse.ok) {
+      throw new Error("Ошибка загрузки файлов")
+    }
+
+    const uploadData = await uploadResponse.json()
+
+    // Перенаправление на модель (или сохранение отдельно, если нужно)
+    router.push(`/models/${uploadData.modelId}`)
+  } catch (err) {
+    console.error("Ошибка загрузки:", err)
+    setError(err instanceof Error ? err.message : "Произошла ошибка при загрузке модели")
+  } finally {
+    setIsUploading(false)
+  }
+}
+
   
 
   return (

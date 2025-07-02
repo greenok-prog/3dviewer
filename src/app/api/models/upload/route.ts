@@ -5,98 +5,90 @@ import path from "path"
 import { writeFile } from "fs/promises"
 import { prisma } from "@/lib/prisma"
 
-// Базовая директория для хранения файлов
 const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads")
 
-// Убедимся, что директория существует
 if (!fs.existsSync(UPLOAD_DIR)) {
   fs.mkdirSync(UPLOAD_DIR, { recursive: true })
 }
 
-// Функция для сохранения файла
-async function saveFile(file: File, subdir = ""): Promise<string> {
-  // Создаем поддиректорию, если она указана
+async function saveFile(file: File, subdir = "", filename?: string): Promise<string> {
   const targetDir = path.join(UPLOAD_DIR, subdir)
   if (!fs.existsSync(targetDir)) {
     fs.mkdirSync(targetDir, { recursive: true })
   }
 
-  // Генерируем уникальное имя файла
   const fileExt = path.extname(file.name || ".bin")
-  const fileName = `${nanoid()}${fileExt}`
-  const targetPath = path.join(targetDir, fileName)
+  const safeName = filename ?? `${nanoid()}${fileExt}`
+  const targetPath = path.join(targetDir, safeName)
 
-  // Сохраняем файл
-  const bytes = await file.arrayBuffer()
-  const buffer = Buffer.from(bytes)
+  const buffer = Buffer.from(await file.arrayBuffer())
   await writeFile(targetPath, buffer)
 
-  // Возвращаем относительный путь к файлу (для URL)
-  return `/uploads/${subdir ? subdir + "/" : ""}${fileName}`
+  return `/uploads/${subdir ? subdir + "/" : ""}${safeName}`
 }
 
 export async function POST(request: NextRequest) {
   try {
-    // Генерируем уникальный ID для модели
     const modelId = nanoid()
-
-    // Получаем данные формы
     const formData = await request.formData()
 
-    // Получаем файлы из формы
-    const mainFile = formData.get("file") as File | null
-    const constructionFile = formData.get("constructionFile") as File | null
-    const designFile = formData.get("designFile") as File | null
-    const thumbnailFile = formData.get("thumbnail") as File | null
-
-    if (!mainFile) {
-      return NextResponse.json({ error: "Файл не найден" }, { status: 400 })
+    const getStringField = (key: string): string | null => {
+      const val = formData.get(key)
+      return typeof val === "string" ? val : null
     }
 
-    // Объект для хранения URL всех файлов
-    const urls: {
-      main: string
-      construction?: string
-      design?: string
-      thumbnail?: string
-    } = {
-      main: "",
-    }
+    const name = getStringField("name")
+    const description = getStringField("description")
 
-    // Сохраняем основной файл модели
-    urls.main = await saveFile(mainFile, `models/${modelId}`)
 
-    // Сохраняем файл конструкции, если он есть
+    const designFile = formData.get("design") as File | null
+const constructionFile = formData.get("construction") as File | null
+const thumbnailFile = formData.get("thumbnail") as File | null
+
+if (!designFile) {
+  return NextResponse.json({ error: "Файл дизайна не найден" }, { status: 400 })
+}
+
+const urls: {
+  main: string
+  construction?: string
+  design?: string
+  thumbnail?: string
+} = {
+  main: await saveFile(designFile, `models/${modelId}`, "main.glb"),
+  design: await saveFile(designFile, `models/${modelId}`, "design.glb"),
+}
+    
+
+
     if (constructionFile) {
-      urls.construction = await saveFile(constructionFile, `models/${modelId}/construction`)
+      urls.construction = await saveFile(constructionFile, `models/${modelId}`, "construction.glb")
     }
 
-    // Сохраняем файл дизайна, если он есть
     if (designFile) {
-      urls.design = await saveFile(designFile, `models/${modelId}/design`)
+      urls.design = await saveFile(designFile, `models/${modelId}`, "design.glb")
     }
 
-    // Сохраняем миниатюру, если она есть
     if (thumbnailFile) {
-      urls.thumbnail = await saveFile(thumbnailFile, `models/${modelId}/thumbnail`)
+      urls.thumbnail = await saveFile(thumbnailFile, `models/${modelId}`, "thumbnail.jpg")
     }
 
-    // Сохраняем модель в базе данных
     await prisma.model.create({
       data: {
         id: modelId,
-        name: formData.get("name") as string,
-        description: formData.get("description") as string,
+        name: name ?? "Без названия",
+        description: description,
         main_file_path: urls.main,
-        construction_file_path: urls.construction || null,
-        design_file_path: urls.design || null,
-        thumbnail_path: urls.thumbnail || null,
-        is_public: true,  // или можно установить по аналогии с передаваемыми данными
+design_file_path: urls.design,
+        construction_file_path: urls.construction ?? null,
+       
+        
+        thumbnail_path: urls.thumbnail ?? null,
+        is_public: true,
         created_at: new Date(),
         updated_at: new Date(),
       },
     })
-
     return NextResponse.json({
       success: true,
       modelId,

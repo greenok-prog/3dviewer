@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+
 import {
   Dialog,
   DialogContent,
@@ -116,87 +117,64 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-
+  
     if (!files.design) {
       setError("Необходимо загрузить файл дизайна стенда")
       return
     }
-
+  
     if (!formData.name) {
       setError("Необходимо указать название стенда")
       return
     }
-
+  
     setIsUploading(true)
     setError(null)
-
+  
     try {
-      // Создаем FormData для загрузки файлов
-      const uploadFormData = new FormData()
-      uploadFormData.append("name", formData.name)
-
-      // Используем файл дизайна как основной файл, если нет файла конструкции
-      const mainFile = files.construction || files.design
-      uploadFormData.append("file", mainFile)
-
+      const form = new FormData()
+      form.append("name", formData.name)
+      form.append("description", formData.description || "")
+      form.append("design", files.design)
+  
       if (files.construction) {
-        uploadFormData.append("constructionFile", files.construction)
+        form.append("construction", files.construction)
       }
-
-      uploadFormData.append("designFile", files.design)
-
       if (files.thumbnail) {
-        uploadFormData.append("thumbnail", files.thumbnail)
+        form.append("thumbnail", files.thumbnail)
       }
-
-      // Загружаем файлы
-      const uploadResponse = await fetch("/api/models/upload", {
+  
+      const response = await fetch("/api/models/save", {
         method: "POST",
-        body: uploadFormData,
+        body: form,
       })
-
-      if (!uploadResponse.ok) {
-        throw new Error("Ошибка загрузкии файлов")
-      }
-
-      const uploadData = await uploadResponse.json()
-
-      // Сохраняем метаданные модели
-      // const modelResponse = await fetch("/api/models", {
-      //   method: "POST",
-      //   headers: {
-      //     "Content-Type": "application/json",
-      //   },
-      //   body: JSON.stringify({
-      //     name: formData.name,
-      //     description: formData.description,
-      //     isPublic: true,
-      //     urls: uploadData.urls,
-      //     modelId: uploadData.modelId,
-      //   }),
-      // })
-
-      // if (!modelResponse.ok) {
-      //   throw new Error("Ошибка сохранения метаданных модели")
-      // }
-
-      // Закрываем диалог и сбрасываем форму
+  
+      const result = await response.json()
+  
+      if (!response.ok) throw new Error(result.error || "Ошибка при загрузке модели")
+  
       setOpen(false)
       resetForm()
-
-      // Вызываем колбэк успешной загрузки
-      if (onSuccess) {
-        onSuccess()
-      } else {
-        // Перенаправляем на страницу со списком моделей
-        router.push("/models")
-      }
+  
+      if (onSuccess) onSuccess()
+      else router.push("/models")
     } catch (err) {
       console.error("Ошибка загрузки:", err)
       setError(err instanceof Error ? err.message : "Произошла ошибка при загрузке модели")
     } finally {
       setIsUploading(false)
     }
+  }
+  
+  
+  // Вспомогательная функция
+  async function convertFileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.readAsDataURL(file)
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = (error) => reject(error)
+    })
   }
 
   return (
