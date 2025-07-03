@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   },
   basePath: "/viewer",
   assetPrefix: "/viewer",
+  trailingSlash: true, 
   
   // typescript: {
   //   ignoreBuildErrors: true,
