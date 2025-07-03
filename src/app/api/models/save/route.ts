@@ -21,7 +21,7 @@ async function saveFile(file: File, subdir: string, filename?: string): Promise<
   const filePath = path.join(dirPath, safeName)
   await writeFile(filePath, buffer)
 
-  return `/uploads/${subdir}/${safeName}`
+  return `/viewer/uploads/${subdir}/${safeName}`
 }
 
 export async function POST(request: NextRequest) {
