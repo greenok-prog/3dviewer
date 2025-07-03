@@ -1,27 +1,17 @@
 version: '3.8'
 
 services:
-  db:
-    image: postgres:15
-    restart: always
-    environment:
-      POSTGRES_USER: artem
-      POSTGRES_PASSWORD: Artemfrizen02
-      POSTGRES_DB: viewer
-    volumes:
-      - db-data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-
   app:
     build: .
-    depends_on:
-      - db
     ports:
       - "3100:3000"
     environment:
-      DATABASE_URL: postgresql://artem:Artemfrizen02@db:5432/viewer
-    
+      DATABASE_URL: postgresql://artem:Artemfrizen02@postgres-container:5432/viewer
+    networks:
+      - shared-net
+    volumes:
+      - ./public/uploads:/app/public/uploads
 
-volumes:
-  db-data:
+networks:
+  shared-net:
+    external: true
