@@ -32,7 +32,7 @@ export default function ModelDetails({ modelId, initialModel }: ModelDetailsProp
       setIsLoading(true)
       setError(null)
 
-      const response = await fetch(`/api/models/${modelId}`)
+      const response = await fetch(`/viewer/api/models/${modelId}`)
 
       if (!response.ok) {
         throw new Error("Ошибка загрузки модели")
@@ -54,7 +54,7 @@ export default function ModelDetails({ modelId, initialModel }: ModelDetailsProp
     }
 
     try {
-      const response = await fetch(`/api/models/${modelId}`, {
+      const response = await fetch(`/viewer/api/models/${modelId}`, {
         method: "DELETE",
       })
 

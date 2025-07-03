@@ -25,7 +25,7 @@ export default function FeaturedModels() {
       setIsLoading(true)
       setError(null)
 
-      const response = await fetch("/api/models")
+      const response = await fetch("/viewer/api/models")
 
       if (!response.ok) {
         throw new Error("Ошибка загрузки моделей")

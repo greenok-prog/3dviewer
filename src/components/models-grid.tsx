@@ -31,7 +31,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
       setIsLoading(true)
       setError(null)
 
-      const response = await fetch("/api/models")
+      const response = await fetch("/viewer/api/models")
 
       if (!response.ok) {
         throw new Error("Ошибка загрузки моделей")
@@ -55,7 +55,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
     }
 
     try {
-      const response = await fetch(`/api/models/${id}`, {
+      const response = await fetch(`/viewer/api/models/${id}`, {
         method: "DELETE",
       })
 

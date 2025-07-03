@@ -137,7 +137,7 @@ export default function ModelUploadForm() {
     uploadFormData.append("description", formData.description || "")
     uploadFormData.append("isPublic", String(formData.isPublic))
 
-    const uploadResponse = await fetch("/api/models/upload", {
+    const uploadResponse = await fetch("/viewer/api/models/upload", {
       method: "POST",
       body: uploadFormData,
     })
