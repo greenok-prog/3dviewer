@@ -9,6 +9,7 @@ RUN npm ci || (cat /root/.npm/_logs/* && false)
 # Копируем весь проект, включая Prisma
 COPY . .
 COPY prisma ./prisma
+COPY public ./public
 
 # Указываем переменные окружения для сборки
 ENV NEXT_PUBLIC_BASE_PATH=/viewer
