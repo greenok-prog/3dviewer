@@ -338,7 +338,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
               type="button"
               variant="outline"
               onClick={() => setOpen(false)}
-              className="border-gray-700 hover:bg-gray-800"
+              
               disabled={isUploading}
             >
               Отмена

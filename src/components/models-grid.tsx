@@ -115,7 +115,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
           className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col"
         >
           <div className="aspect-video relative bg-gray-900">
-            <img src={model.thumbnailUrl || "/placeholder.svg"} alt={model.name} className="object-cover" />
+            <img src={model.thumbnailUrl || "/placeholder.svg"} alt={model.name} className="object-cover max-h-[495px]" />
           </div>
           <CardHeader className="pb-2">
             <CardTitle className="text-lg truncate">{model.name}</CardTitle>

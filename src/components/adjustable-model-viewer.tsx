@@ -62,7 +62,7 @@ function Floor() {
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow={false}>
       <planeGeometry args={[100, 100]} />
-      <meshStandardMaterial color="#6b6b6b" roughness={1} metalness={0.2} />
+      <meshBasicMaterial color="#2a2a2a"  />
     </mesh>
   )
 }
@@ -96,7 +96,10 @@ function Model({
 
       // Ensure the model is visible and disable shadows
       clonedScene.traverse((node) => {
-        if (node instanceof THREE.Mesh) {
+        if (node instanceof THREE.Mesh && node.material) {
+          const materials = Array.isArray(node.material) ? node.material : [node.material]
+       
+
           node.visible = true
           node.castShadow = false
           node.receiveShadow = false
@@ -177,7 +180,24 @@ function CameraControls({
   const tapTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const lastTapTimeRef = useRef<number>(0)
   const lastTapPositionRef = useRef<{ x: number; y: number } | null>(null)
-
+  useEffect(() => {
+    if (!onDoubleTap) return
+  
+    const handleMouseDoubleClick = (event: MouseEvent) => {
+      // Только если двойной клик средней кнопкой (button === 1)
+      if (event.button === 1) {
+        event.preventDefault()
+        onDoubleTap(new THREE.Vector3(0, 0, 0)) // сброс камеры на центр
+      }
+    }
+  
+    const canvas = gl.domElement
+    canvas.addEventListener("dblclick", handleMouseDoubleClick)
+  
+    return () => {
+      canvas.removeEventListener("dblclick", handleMouseDoubleClick)
+    }
+  }, [gl, onDoubleTap])
   // Восстанавливаем позицию камеры при изменении cameraPosition
   useEffect(() => {
     if (cameraPosition && controlsRef.current) {
@@ -270,6 +290,11 @@ function CameraControls({
       canvas.removeEventListener("touchstart", handleTouchStart)
     }
   }, [camera, gl, onDoubleTap, raycaster, scene])
+  
+
+  
+  
+  
 
   const handleReset = () => {
     if (controlsRef.current) {
@@ -666,9 +691,18 @@ export default function AdjustableModelViewer({
             }}
             dpr={ typeof window !== 'undefined' ? window.devicePixelRatio : 1 || 1} // Use device pixel ratio for better quality
             onCreated={({ gl }) => {
-              console.log("Canvas created")
-              // Set black background
               gl.setClearColor("#000000", 1)
+
+              ;(gl as any).outputEncoding = 3001 // sRGBEncoding
+
+              // Улучшаем визуал
+              ;(gl as any).toneMapping = 5 
+
+
+            
+              // 💡 Улучшаем тон-мэппинг
+              gl.toneMapping = THREE.ACESFilmicToneMapping
+              gl.toneMappingExposure = 1.0
               // Enable texture filtering for smoother textures
               canvasRef.current = gl.domElement
             }}
