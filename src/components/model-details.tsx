@@ -72,7 +72,7 @@ export default function ModelDetails({ modelId, initialModel }: ModelDetailsProp
 
   const handleShare = async () => {
     try {
-      if (navigator.share) {
+      if (navigator.share && typeof window !== 'undefined') {
         await navigator.share({
           title: model?.name || "3D Модель",
           text: model?.description || "Посмотрите эту 3D модель",

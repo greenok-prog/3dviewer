@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card"
 import { Info, Settings, X, Loader2, RefreshCw, Layers } from "lucide-react"
 import Link from "next/link"
 import { useMediaQuery } from "@/hooks/use-mobile"
+import { Environment } from '@react-three/drei'
+
 
 // Типы вариантов стенда
 export type StandVariant = "construction" | "design"
@@ -97,35 +99,58 @@ function Model({
       // Ensure the model is visible and disable shadows
       clonedScene.traverse((node) => {
         if (node instanceof THREE.Mesh && node.material) {
-          const materials = Array.isArray(node.material) ? node.material : [node.material]
-       
-
           node.visible = true
-          node.castShadow = false
-          node.receiveShadow = false
+          node.castShadow = true
+          node.receiveShadow = true
+      
+          const materials = Array.isArray(node.material)
+            ? node.material
+            : [node.material]
 
-          // Improve material quality to fix ribbed textures
-          if (node.material) {
-            if (Array.isArray(node.material)) {
-              node.material.forEach((mat) => {
-                // Ensure material is visible and smooth
+            
+      
+            materials.forEach((mat, i) => {
+              const name = mat.name?.toLowerCase() || ""
+              const isGlass = name.includes("glass") || name.includes("стекло")
+              const isChrome = name.includes("chrome") || name.includes("metal") || name.includes("хром")
+              if (isChrome) {
+                const chromeMaterial = new THREE.MeshPhysicalMaterial({
+                  metalness: 1,
+                  roughness: 0,
+                  color: new THREE.Color(0xffffff),
+                  envMapIntensity: 2,
+                  reflectivity: 1,
+                  clearcoat: 1,
+                  clearcoatRoughness: 0,
+                })
+              
+                node.material = chromeMaterial
+              }
+            
+              if (isGlass) {
+                const glassMaterial = new THREE.MeshPhysicalMaterial({
+                  color: new THREE.Color(0xffffff),
+                  transparent: true,
+                  opacity: 0.05, // ещё более прозрачное
+                  roughness: 0,
+                  metalness: 0,
+                  transmission: 1,
+                  thickness: 0.01,
+                  ior: 1.0, // ближе к воздуху
+                  side: THREE.DoubleSide,
+                  depthWrite: false,
+                  envMapIntensity: 0, // отключим отражения
+                })
+                node.material = glassMaterial
+              } else {
                 mat.transparent = false
                 mat.opacity = 1
                 mat.roughness = 0.5
+                mat.metalness = 0.0
                 mat.flatShading = false
-               
                 mat.needsUpdate = true
-              })
-            } else {
-              // Ensure material is visible and smooth
-              node.material.transparent = false
-              node.material.opacity = 1
-              node.material.roughness = 0.5
-              node.material.flatShading = false
-            
-              node.material.needsUpdate = true
-            }
-          }
+              }
+            })
         }
       })
 
@@ -333,16 +358,16 @@ function CameraControls({
 function BlackBackground() {
   const { gl } = useThree()
 
-  useEffect(() => {
-    gl.setClearColor("#000000", 0.6)
-  }, [gl])
+  // useEffect(() => {
+  //   gl.setClearColor("#000000", 0.6)
+  // }, [gl])
 
   return null
 }
 
 function InfoPanel() {
   const [showInfo, setShowInfo] = useState(false)
-
+  
   return (
     <div className="">
       <div className="flex">
@@ -678,55 +703,44 @@ export default function AdjustableModelViewer({
       {!showFallback && (
         <div className="w-full h-full">
           <Canvas
-            key={`canvas-${currentVariant}`}
-            className="bg-black"
-            shadows={false}
+            shadows={false} // отключаем полностью
             gl={{
               antialias: true,
-              alpha: false,
-              powerPreference: "high-performance",
-              stencil: false,
-              depth: true,
-              precision: "highp",
+              toneMapping: THREE.ACESFilmicToneMapping,
             }}
-            dpr={ typeof window !== 'undefined' ? window.devicePixelRatio : 1 || 1} // Use device pixel ratio for better quality
-            onCreated={({ gl }) => {
-              gl.setClearColor("#000000", 1)
-
-              ;(gl as any).outputEncoding = 3001 // sRGBEncoding
-
-              // Улучшаем визуал
-              ;(gl as any).toneMapping = 5 
-
-
             
-              // 💡 Улучшаем тон-мэппинг
+            onCreated={({ gl }) => {
+              gl.outputColorSpace = THREE.SRGBColorSpace
               gl.toneMapping = THREE.ACESFilmicToneMapping
               gl.toneMappingExposure = 1.0
-              // Enable texture filtering for smoother textures
+              // gl.setClearColor(new THREE.Color("#000000"), 1.0)
               canvasRef.current = gl.domElement
-            }}
-            onError={(error) => {
-              console.error("Canvas error:", error)
-              setLoadError("Ошибка инициализации 3D сцены. Пожалуйста, обновите страницу.")
             }}
           >
             {/* Компонент для установки черного фона */}
-            <BlackBackground />
+            {/* <BlackBackground /> */}
+            
 
             <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
 
-            {/* Completely shadowless lighting setup */}
-            <ambientLight intensity={2.0} />
-            <hemisphereLight args={["#ffffff", "#404040", 2.0]} />
-            <pointLight position={[10, 10, 10]} intensity={0.8} castShadow={false} />
-            <pointLight position={[-10, 10, -10]} intensity={0.8} castShadow={false} />
-            <pointLight position={[30, 10, 10]} intensity={1.0} castShadow={false} />
 
-            {/* Добавляем серый пол толщиной 2 мм */}
+           
             <Floor />
 
             <Suspense fallback={<Loader />}>
+           
+
+              <ambientLight intensity={0.8} castShadow={false}/>
+              <hemisphereLight args={[0xffffff, 0x888888, 1]} />
+             
+              
+              <Environment
+                files="/viewer/hdrs/venice_sunset_1k.hdr"
+                background={false}
+                
+                
+              />
+              
               <Model
                 url={currentModelUrl}
                 scale={modelScale}
