@@ -424,7 +424,7 @@ function VariantSwitcher({
 }) {
   const { t } = useTranslation()
   return (
-    <Card className="p-2 bg-black/80 backdrop-blur-sm border-gray-700 text-white min-w-[220px] max-w-[220px]">
+    <Card className="p-2 bg-black/80 backdrop-blur-sm border-gray-700 text-white min-w-[230px] max-w-[230px]">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 px-2 py-1">
           <Layers className="h-4 w-4 text-gray-400" />
@@ -681,13 +681,15 @@ export default function AdjustableModelViewer({
           <InfoPanel />
 
           {/* Переключатель вариантов стенда */}
-         {showControls && ( <div  className="absolute top-4 right-2 md:right-auto md:left-1/2 transform md:-translate-x-1/2 z-10">
-          <VariantSwitcher
-            variants={standVariants}
-            currentVariant={currentVariant}
-            onVariantChange={handleVariantChange}
-          />
-        </div>)}
+          {(showControls || !isMobile) && (
+  <div className="absolute top-4 right-2 md:right-auto md:left-1/2 transform md:-translate-x-1/2 z-10">
+    <VariantSwitcher
+      variants={standVariants}
+      currentVariant={currentVariant}
+      onVariantChange={handleVariantChange}
+    />
+  </div>
+)}
 
           {/* Кнопка для показа/скрытия панели управления на мобильных устройствах */}
           {isMobile && (
