@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   assetPrefix: '/viewer',
   trailingSlash: true,
 
-  i18n, // <--- добавляем сюда локализацию
+  reactStrictMode: true,
 };
 
 export default nextConfig;

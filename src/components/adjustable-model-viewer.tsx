@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useRef, useEffect, useMemo, useState } from "react"
+import {useTranslation} from "react-i18next"
 import { Canvas, useThree } from "@react-three/fiber"
 import { OrbitControls, useGLTF, Html, useProgress, PerspectiveCamera } from "@react-three/drei"
 import * as THREE from "three"
@@ -10,6 +11,8 @@ import { Info, Settings, X, Loader2, RefreshCw, Layers } from "lucide-react"
 import Link from "next/link"
 import { useMediaQuery } from "@/hooks/use-mobile"
 import { Environment } from '@react-three/drei'
+import i18n from "@/i18n/client"
+
 
 
 // Типы вариантов стенда
@@ -94,7 +97,7 @@ function Model({
 
   useEffect(() => {
     if (onLoad && clonedScene) {
-      console.log("Model loaded, applying visibility")
+      // console.log("Model loaded, applying visibility")
 
       // Ensure the model is visible and disable shadows
       clonedScene.traverse((node) => {
@@ -371,11 +374,18 @@ function InfoPanel() {
   return (
     <div className="">
       <div className="flex">
-        <Button className="absolute right-16 top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border">
-          <Link className="" href="/models">
+      <a className="" href="/viewer/models">
+        <Button className="absolute right-16 md:block hidden top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border">
+         
             Все модели
-          </Link>
+          
         </Button>
+        </a>
+        <div className="absolute top-4 left-4 z-10">
+        <Button onClick={() => i18n.changeLanguage('en')}>English</Button>
+        <Button onClick={() => i18n.changeLanguage('ru')}>Русский</Button>
+
+        </div>
         <Button
           variant="outline"
           size="icon"
@@ -386,7 +396,7 @@ function InfoPanel() {
         </Button>
 
         {showInfo && (
-          <Card className="p-4 mt-2 w-64 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
+          <Card className="absolute top-14 right-4 z-99 p-4 mt-2 w-64 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
             <h3 className="font-medium mb-2">Управление просмотром:</h3>
             <ul className="text-sm space-y-1 text-gray-300">
               <li>• Вращение: левая кнопка мыши</li>
@@ -412,20 +422,21 @@ function VariantSwitcher({
   currentVariant: StandVariant
   onVariantChange: (variant: StandVariant) => void
 }) {
+  const { t } = useTranslation()
   return (
-    <Card className="p-2 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
+    <Card className="p-2 bg-black/80 backdrop-blur-sm border-gray-700 text-white min-w-[220px] max-w-[220px]">
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2 px-2 py-1">
           <Layers className="h-4 w-4 text-gray-400" />
-          <span className="text-sm font-medium">Варианты просмотра</span>
+          <span className="text-sm font-medium">{t('view_variants')}</span>
         </div>
         <div className="flex flex-wrap gap-2 p-1">
           {variants.map((variant) => (
             <Button
               key={variant.id}
               size="sm"
-              variant={currentVariant === variant.id ? "default" : "outline"}
-              className={currentVariant !== variant.id ? "border-gray-700 hover:bg-gray-800 text-gray-600" : ""}
+              variant={currentVariant === variant.id ? "outline" : "default"}
+             
               onClick={() => onVariantChange(variant.id)}
             >
               {variant.name}
@@ -442,19 +453,20 @@ interface AdjustableModelViewerProps {
   constructionUrl?: string
   designUrl?: string
 }
-
 export default function AdjustableModelViewer({
   modelUrl = "/exhibition-stand.glb",
   constructionUrl,
   designUrl,
 }: AdjustableModelViewerProps) {
   // Определяем варианты стенда (только конструкция и дизайн)
+  const { t, i18n } = useTranslation()
+
   const standVariants = useMemo<StandVariantInfo[]>(
     () => [
-      { id: "construction", name: "Конструкция", url: constructionUrl || modelUrl },
-      { id: "design", name: "Дизайн", url: designUrl || modelUrl },
+      { id: "construction", name:  t('construction'), url: constructionUrl || modelUrl },
+      { id: "design", name: t('design'), url: designUrl || modelUrl },
     ],
-    [modelUrl, constructionUrl, designUrl],
+    [modelUrl, constructionUrl, designUrl, i18n.language],
   )
 
   // Состояние для текущего варианта стенда
@@ -464,7 +476,7 @@ export default function AdjustableModelViewer({
   const currentModelUrl = useMemo(() => {
     const variant = standVariants.find((v) => v.id === currentVariant)
     return variant ? variant.url : modelUrl
-  }, [currentVariant, standVariants, modelUrl])
+  }, [currentVariant, standVariants, modelUrl, i18n.language])
 
   const [modelScale, setModelScale] = useState(1)
   const [modelPosition, setModelPosition] = useState<[number, number, number]>([0, 0, 0])
@@ -551,7 +563,7 @@ export default function AdjustableModelViewer({
   }
 
   const handleModelLoad = (scene: THREE.Group) => {
-    console.log("Model loaded callback triggered")
+    // console.log("Model loaded callback triggered")
     setModelLoaded(true)
     setLoadError(null)
     // Отключаем глобальный индикатор загрузки
@@ -560,7 +572,7 @@ export default function AdjustableModelViewer({
     // Calculate model size
     const box = new THREE.Box3().setFromObject(scene)
     const size = box.getSize(new THREE.Vector3())
-    console.log("Model size:", size)
+    // console.log("Model size:", size)
     setModelSize(size)
 
     // Auto-fit model on first load, but only if we haven't manually set scale
@@ -669,13 +681,13 @@ export default function AdjustableModelViewer({
           <InfoPanel />
 
           {/* Переключатель вариантов стенда */}
-          <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-10">
-            <VariantSwitcher
-              variants={standVariants}
-              currentVariant={currentVariant}
-              onVariantChange={handleVariantChange}
-            />
-          </div>
+         {showControls && ( <div  className="absolute top-4 right-2 md:right-auto md:left-1/2 transform md:-translate-x-1/2 z-10">
+          <VariantSwitcher
+            variants={standVariants}
+            currentVariant={currentVariant}
+            onVariantChange={handleVariantChange}
+          />
+        </div>)}
 
           {/* Кнопка для показа/скрытия панели управления на мобильных устройствах */}
           {isMobile && (
@@ -727,7 +739,7 @@ export default function AdjustableModelViewer({
            
             <Floor />
 
-            <Suspense fallback={<Loader />}>
+            <Suspense >
            
 
               <ambientLight intensity={0.8} castShadow={false}/>
