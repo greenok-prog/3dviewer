@@ -19,11 +19,7 @@ export default function Home() {
         }
       >
         <div className="w-full h-screen">
-          <AdjustableModelViewer
-            modelUrl="/design.glb"
-            constructionUrl="/construct.glb" // Замените на реальные URL
-            designUrl="/design.glb" // Замените на реальные URL
-          />
+         
         </div>
       </Suspense>
     </main>

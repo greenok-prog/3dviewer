@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   basePath: '/viewer',
   assetPrefix: '/viewer',
   trailingSlash: true,
+  staticPageGenerationTimeout: 120,
 
   reactStrictMode: true,
 };

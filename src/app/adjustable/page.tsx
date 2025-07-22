@@ -1,9 +1,12 @@
 "use client"
 
-
-import AdjustableModelViewer from "@/components/adjustable-model-viewer"
 import { Suspense } from "react"
 import { Loader2 } from "lucide-react"
+import dynamic from "next/dynamic"
+const AdjustableModelViewer = dynamic(() => import('@/components/adjustable-model-viewer'), {
+  ssr: false,
+  loading: () => <div>Загрузка модели...</div>,
+})
 
 export default function AdjustablePage() {
   return (
