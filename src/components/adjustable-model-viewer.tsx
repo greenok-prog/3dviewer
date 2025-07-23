@@ -374,7 +374,7 @@ function InfoPanel() {
   return (
     <div className="">
       <div className="flex">
-      <a className="" href="/viewer/models">
+      <a className="" href="/models">
         <Button className="absolute right-16 md:block hidden top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border">
          
             Все модели
@@ -749,7 +749,7 @@ export default function AdjustableModelViewer({
              
               
               <Environment
-                files="/viewer/hdrs/venice_sunset_1k.hdr"
+                files="/hdrs/venice_sunset_1k.hdr"
                 background={false}
                 
                 

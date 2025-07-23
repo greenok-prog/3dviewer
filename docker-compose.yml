@@ -7,8 +7,8 @@ services:
       - "3100:3000"
     environment:
       DATABASE_URL: postgresql://artem:ArtemFrizen02@postgres:5432/viewer
-      NEXT_PUBLIC_BASE_PATH: /viewer
-      BASE_PATH: /viewer
+      NEXT_PUBLIC_BASE_PATH: /
+      BASE_PATH: /
     networks:
       - shared-net
     volumes:

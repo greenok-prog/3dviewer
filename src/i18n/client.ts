@@ -17,7 +17,7 @@ i18next
       caches: ['cookie'],
     },
     backend: {
-      loadPath: '/viewer/locales/{{lng}}/{{ns}}.json',
+      loadPath: '/locales/{{lng}}/{{ns}}.json',
     },
   })
 

@@ -12,8 +12,8 @@ COPY prisma ./prisma
 COPY public ./public
 
 # Указываем переменные окружения для сборки
-ENV NEXT_PUBLIC_BASE_PATH=/viewer
-ENV BASE_PATH=/viewer
+ENV NEXT_PUBLIC_BASE_PATH=/
+ENV BASE_PATH=/
 
 # Генерация Prisma клиента
 RUN npx prisma generate

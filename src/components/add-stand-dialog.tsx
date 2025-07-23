@@ -144,7 +144,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
         form.append("thumbnail", files.thumbnail)
       }
   
-      const response = await fetch("/viewer/api/models/save", {
+      const response = await fetch("/api/models/save", {
         method: "POST",
         body: form,
       })

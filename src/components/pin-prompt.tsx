@@ -1,13 +1,14 @@
 "use client"
 
-import { useState } from "react"
+import { FormEvent, useState } from "react"
 
 export default function PinPrompt({ onSuccess }: { onSuccess: () => void }) {
   const [pin, setPin] = useState("")
   const [error, setError] = useState("")
 
-  const handleSubmit = async () => {
-    const res = await fetch("/viewer/api/verify-pin", {
+  const handleSubmit = async (e:FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    const res = await fetch("/api/verify-pin", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pin }),
@@ -22,7 +23,7 @@ export default function PinPrompt({ onSuccess }: { onSuccess: () => void }) {
   }
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen bg-gray-900 text-white">
+    <form onSubmit={(e) => handleSubmit(e)} className="flex flex-col items-center justify-center h-screen bg-gray-900 text-white">
       <h2 className="text-xl mb-4">Введите PIN-код для доступа</h2>
       <input
         type="password"
@@ -30,10 +31,10 @@ export default function PinPrompt({ onSuccess }: { onSuccess: () => void }) {
         onChange={(e) => setPin(e.target.value)}
         className="p-2 rounded text-black bg-white"
       />
-      <button onClick={handleSubmit} className="mt-4 bg-blue-500 px-4 py-2 rounded">
+      <button type="submit" className="mt-4 bg-blue-500 px-4 py-2 rounded">
         Войти
       </button>
       {error && <p className="mt-2 text-red-500">{error}</p>}
-    </div>
+    </form>
   )
 }
