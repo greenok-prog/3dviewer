@@ -386,7 +386,7 @@ function InfoPanel() {
         <Button onClick={() => i18n.changeLanguage('ru')}>Русский</Button>
 
         </div>
-        <Button
+        {/* <Button
           variant="outline"
           size="icon"
           className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white absolute top-4 right-4 z-10"
@@ -406,7 +406,7 @@ function InfoPanel() {
               <li>• Двойной тап: приближение к точке</li>
             </ul>
           </Card>
-        )}
+        )} */}
       </div>
     </div>
   )
@@ -689,7 +689,7 @@ useEffect(() => {
 
           {/* Переключатель вариантов стенда */}
           {(showControls || !isMobile) && (
-  <div className="absolute top-4 right-2 md:right-auto md:left-1/2 transform md:-translate-x-1/2 z-10">
+  <div className="absolute top-8 right-4 md:right-auto md:left-1/2 transform md:-translate-x-1/2 z-10">
     <VariantSwitcher
       variants={standVariants}
       currentVariant={currentVariant}
@@ -700,7 +700,7 @@ useEffect(() => {
 
           {/* Кнопка для показа/скрытия панели управления на мобильных устройствах */}
           {isMobile && (
-            <div className="absolute bottom-6 right-6 z-[9999] pointer-events-auto">
+            <div className="absolute top-4 right-4 z-[9999] pointer-events-auto">
               <Button
                 variant="outline"
                 size="icon"
