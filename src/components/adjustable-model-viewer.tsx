@@ -497,7 +497,14 @@ export default function AdjustableModelViewer({
     | undefined
   >(undefined)
 
-  const isMobile = useMediaQuery("(max-width: 768px)")
+  const [isMobile, setIsMobile] = useState(false)
+
+useEffect(() => {
+  const checkMobile = () => setIsMobile(window.innerWidth <= 768)
+  checkMobile()
+  window.addEventListener("resize", checkMobile)
+  return () => window.removeEventListener("resize", checkMobile)
+}, [])
 
   const scaleRef = useRef(modelScale)
   const positionRef = useRef(modelPosition)
@@ -693,7 +700,7 @@ export default function AdjustableModelViewer({
 
           {/* Кнопка для показа/скрытия панели управления на мобильных устройствах */}
           {isMobile && (
-            <div className="absolute bottom-4 right-4 z-10">
+            <div className="absolute bottom-6 right-6 z-[9999] pointer-events-auto">
               <Button
                 variant="outline"
                 size="icon"
@@ -773,14 +780,14 @@ export default function AdjustableModelViewer({
       )}
 
       {/* Добавим отладочную информацию */}
-      {process.env.NODE_ENV === "development" && !showFallback && (
+      {/* {process.env.NODE_ENV === "development" && !showFallback && (
         <div className="absolute bottom-4 left-4 z-10 bg-black/80 p-2 rounded text-xs text-gray-300">
           <div>Модель загружена: {modelLoaded ? "Да" : "Нет"}</div>
           <div>Вариант: {currentVariant}</div>
           <div>Масштаб: {modelScale.toFixed(2)}</div>
           <div>Позиция: [{modelPosition.map((p) => p.toFixed(2)).join(", ")}]</div>
         </div>
-      )}
+      )} */}
     </div>
   )
 }

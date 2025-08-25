@@ -3,12 +3,13 @@
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Loader2, Eye, Trash2, Plus } from "lucide-react"
+import { Loader2, Eye, Trash2, Plus, Pen } from "lucide-react"
 import Link from "next/link"
 import type { Model } from "@/types/model"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import AddStandDialog from "./add-stand-dialog"
+import EditStandDialog from "./edit-stand-dialog"
 
 interface ModelsGridProps {
   initialModels?: Model[]
@@ -20,12 +21,20 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
   const [isLoading, setIsLoading] = useState(initialModels.length === 0)
   const [error, setError] = useState<string | null>(null)
 
+  const [authorized, setAuthorized] = useState(false)
+  useEffect(() => {
+    const verified = localStorage.getItem("pinVerified")
+    if (verified === "true") {
+      setAuthorized(true)
+    }
+  }, [])
+
   useEffect( () => {
-    
+
       fetchModels()
     
   }, [])
-
+  
   const fetchModels = async () => {
     try {
       setIsLoading(true)
@@ -107,11 +116,12 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2">
+     
       {models.length ?  models.map((model) => (
-        
+        <div key={model.id}>
         <Card
-          key={model.id}
+          
           className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col"
         >
           <div className="aspect-video relative bg-gray-900">
@@ -124,18 +134,22 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
             <p className="text-sm text-gray-400 line-clamp-2">{model.description || "Нет описания"}</p>
           </CardContent>
           <CardFooter className="pt-2 mt-auto">
-            <div className="flex justify-between w-full">
-              <Button
+            <div className="flex justify-between w-full md:flex-row flex-col gap-2">
+             {authorized && <div className="flex gap-2 items-center md:flex-row flex-col">
+             <Button
                 
                 size="sm"
+                className="flex w-full md:w-auto"
                 
                 onClick={() => handleDelete(model.id)}
               >
                 <Trash2 className="h-4 w-4 mr-1" />
                 Удалить
               </Button>
+             <EditStandDialog  standId={model.id}/>
+             </div>}
               {/* Убедимся, что кнопка "Просмотр" имеет правильную ссылку */}
-              <Button size="sm" asChild>
+              <Button size="sm" asChild >
                 <Link href={`/models/${model.id}`}>
                   <Eye className="h-4 w-4 mr-1" />
                   Просмотр
@@ -144,6 +158,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
             </div>
           </CardFooter>
         </Card>
+        </div>
       )) : (
         <div>Auai</div>
       )}

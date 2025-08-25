@@ -1,0 +1,218 @@
+"use client"
+
+import { useEffect, useState, useRef } from "react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Loader2, Upload, X, Pencil } from "lucide-react"
+
+interface EditStandDialogProps {
+  standId: string
+  onSuccess?: () => void
+  trigger?: React.ReactNode
+}
+
+export default function EditStandDialog({ standId, onSuccess, trigger }: EditStandDialogProps) {
+  const [open, setOpen] = useState(false)
+  const [formData, setFormData] = useState({ name: "", description: "" })
+  const [files, setFiles] = useState<{ construction?: File; design?: File; thumbnail?: File }>({})
+  const [preview, setPreview] = useState<{ thumbnail?: string }>({})
+  const [isLoading, setIsLoading] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const designFileRef = useRef<HTMLInputElement>(null)
+  const constructionFileRef = useRef<HTMLInputElement>(null)
+  const thumbnailFileRef = useRef<HTMLInputElement>(null)
+
+  // Загружаем данные стенда при открытии
+  useEffect(() => {
+    if (open) {
+      setIsLoading(true)
+      fetch(`/api/models/${standId}`)
+        .then((res) => res.json())
+        .then((model) => {
+            const data = model.model
+          setFormData({
+            name: data.name || "",
+            description: data.description || "",
+          })
+          if (data.thumbnailUrl) {
+            setPreview((prev) => ({ ...prev, thumbnail: data.thumbnailUrl }))
+          }
+        })
+        .catch(() => setError("Ошибка загрузки данных модели"))
+        .finally(() => setIsLoading(false))
+    }
+  }, [open, standId])
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+  }
+
+  const handleFileChange = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    type: "construction" | "design" | "thumbnail",
+  ) => {
+    if (e.target.files?.[0]) {
+      const file = e.target.files[0]
+      setFiles((prev) => ({ ...prev, [type]: file }))
+      if (type === "thumbnail") {
+        setPreview((prev) => ({ ...prev, thumbnail: URL.createObjectURL(file) }))
+      }
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSaving(true)
+    setError(null)
+
+    try {
+      const form = new FormData()
+      form.append("name", formData.name)
+      form.append("description", formData.description || "")
+      if (files.design) form.append("design", files.design)
+      if (files.construction) form.append("construction", files.construction)
+      if (files.thumbnail) form.append("thumbnail", files.thumbnail)
+
+      const res = await fetch(`/api/models/${standId}`, {
+        method: "PUT",
+        body: form,
+      })
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.error || "Ошибка сохранения")
+
+      setOpen(false)
+      onSuccess?.()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Произошла ошибка")
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger || (
+          <Button size="sm" className="flex w-full md:w-auto">
+            <Pencil className="h-4 w-4 mr-2" />
+            Редактировать
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[600px] bg-black/90 border-gray-700 text-white">
+        <DialogHeader>
+          <DialogTitle>Редактирование стенда</DialogTitle>
+          <DialogDescription className="text-gray-400">
+            Измените данные и при необходимости замените файлы
+          </DialogDescription>
+        </DialogHeader>
+
+        {isLoading ? (
+          <div className="text-gray-400 p-4">Загрузка...</div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+            <div>
+              <Label htmlFor="name">Название</Label>
+              <Input
+                id="name"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                className="bg-gray-900 border-gray-700"
+                disabled={isSaving}
+                required
+              />
+            </div>
+            <div>
+              <Label htmlFor="description">Описание</Label>
+              <Textarea
+                id="description"
+                name="description"
+                value={formData.description}
+                onChange={handleChange}
+                className="bg-gray-900 border-gray-700 min-h-[80px]"
+                disabled={isSaving}
+              />
+            </div>
+
+           
+
+            {/* Аналогично construction/design */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="construction-file">Файл конструкции (опционально)</Label>
+              <Input
+                ref={constructionFileRef}
+                type="file"
+                id="construction-file"
+                accept=".glb,.gltf"
+                className="bg-gray-900 border-gray-700"
+                onChange={(e) => handleFileChange(e, "construction")}
+                disabled={isSaving}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Файл дизайна</Label>
+              <Input
+                ref={designFileRef}
+                type="file"
+                accept=".glb,.gltf"
+                className="bg-gray-900 border-gray-700"
+                onChange={(e) => handleFileChange(e, "design")}
+                disabled={isSaving}
+              />
+            </div>
+            
+            </div>
+            <div className="space-y-2">
+              <Label>Изображение (опционально)</Label>
+              {preview.thumbnail && (
+                <div className="w-20 h-20 mb-2">
+                  <img src={preview.thumbnail} alt="Превью" className="w-full h-full object-cover rounded" />
+                </div>
+              )}
+              <Input
+                ref={thumbnailFileRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleFileChange(e, "thumbnail")}
+                disabled={isSaving}
+                className="bg-gray-900 border-gray-700"
+              />
+            </div>
+
+            {error && <div className="text-red-400">{error}</div>}
+
+            <DialogFooter>
+              <Button type="submit" disabled={isSaving}>
+                {isSaving ? (
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Сохранение...
+                  </div>
+                ) : (
+                  <>
+                    <Upload className="h-4 w-4 mr-2" />
+                    Сохранить
+                  </>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
