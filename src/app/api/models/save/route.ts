@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
     const designFile = formData.get("design") as File | null
     const constructionFile = formData.get("construction") as File | null
     const thumbnailFile = formData.get("thumbnail") as File | null
+    const photos = formData.getAll("photos") as File[]  // 👈 тут
 
     if (!designFile) {
       return NextResponse.json({ error: "Файл дизайна обязателен" }, { status: 400 })
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
       ? await saveFile(thumbnailFile, subdir, "thumbnail.jpg")
       : null
 
+    // сохраняем модель
     await prisma.model.create({
       data: {
         id: modelId,
@@ -58,12 +60,32 @@ export async function POST(request: NextRequest) {
         design_file_path: designPath,
         construction_file_path: constructionPath,
         thumbnail_path: thumbnailPath,
-        main_file_path: designPath, // или constructionPath, если по логике он "главный"
+        main_file_path: designPath,
         is_public: true,
         created_at: new Date(),
         updated_at: new Date(),
       },
     })
+
+    // сохраняем фото в отдельной таблице
+    if (photos.length > 0) {
+      const photoUrls: string[] = []
+      for (const photo of photos) {
+        if (photo instanceof File) {
+          const photoPath = await saveFile(photo, path.join(subdir, "photos"))
+          photoUrls.push(photoPath)
+        }
+      }
+
+      if (photoUrls.length > 0) {
+        await prisma.modelPhoto.createMany({
+          data: photoUrls.map((url) => ({
+            modelId,
+            url,
+          })),
+        })
+      }
+    }
 
     return NextResponse.json({ success: true, modelId })
   } catch (error) {

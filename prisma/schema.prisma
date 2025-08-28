@@ -24,6 +24,15 @@
     is_public              Boolean  @default(false)
     created_at             DateTime @default(now())
     updated_at             DateTime @updatedAt
+    photos                 ModelPhoto[]
+  }
+  model ModelPhoto {
+    id        String   @id @default(cuid())
+    modelId   String
+    model     Model    @relation(fields: [modelId], references: [id], onDelete: Cascade)
+    url       String   // путь к файлу
+    order     Int      @default(0) // для сортировки
+    createdAt DateTime @default(now())
   }
 
 

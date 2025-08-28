@@ -35,8 +35,9 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
   const [files, setFiles] = useState<{
     construction?: File
     design?: File
-    thumbnail?: File
-  }>({})
+    thumbnail?: File,
+    photos?: File[]
+  }>({photos:[]})
 
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -49,7 +50,30 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
     const { name, value } = e.target
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
-
+  const handlePhotosChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const selectedFiles = Array.from(e.target.files)
+      const imageFiles = selectedFiles.filter((file) => file.type.startsWith("image/"))
+  
+      if (imageFiles.length === 0) {
+        setError("Можно загружать только изображения")
+        return
+      }
+  
+      setFiles((prev) => ({
+        ...prev,
+        photos: [...prev.photos, ...imageFiles],
+      }))
+      setError(null)
+    }
+  }
+  const removePhoto = (index: number) => {
+    setFiles((prev) => {
+      const newPhotos = [...prev.photos]
+      newPhotos.splice(index, 1)
+      return { ...prev, photos: newPhotos }
+    })
+  }  
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
     fileType: "construction" | "design" | "thumbnail",
@@ -142,6 +166,11 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       }
       if (files.thumbnail) {
         form.append("thumbnail", files.thumbnail)
+      }
+      if (files.photos.length > 0) {
+        files.photos.forEach((photo) => {
+          form.append("photos", photo)
+        })
       }
   
       const response = await fetch("/api/models/save", {
@@ -328,6 +357,45 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
                   )}
                 </div>
               )}
+              <div className="space-y-2">
+  <Label htmlFor="photos">Дополнительные фото</Label>
+  <Input
+    id="photos"
+    type="file"
+    accept="image/*"
+    multiple
+    onChange={handlePhotosChange}
+    className="bg-gray-900 border-gray-700"
+    disabled={isUploading}
+  />
+
+  {files.photos.length > 0 && (
+    <div className="grid grid-cols-3 gap-2 mt-2">
+      {files.photos && files.photos.length > 0 && (
+  <div className="grid grid-cols-3 gap-2 mt-2">
+    {files.photos.map((file, index) => (
+      <div key={index} className="relative group">
+        <img
+          src={URL.createObjectURL(file)}
+          alt={`Фото ${index + 1}`}
+          className="w-full h-24 object-cover rounded"
+        />
+        <button
+          type="button"
+          onClick={() => removePhoto(index)}
+          className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 opacity-0 group-hover:opacity-100"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    ))}
+  </div>
+)}
+
+    </div>
+  )}
+</div>
+
             </div>
           </div>
 

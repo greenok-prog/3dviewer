@@ -116,13 +116,13 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2 ">
      
       {models.length ?  models.map((model) => (
         <div key={model.id}>
         <Card
           
-          className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col"
+          className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px]"
         >
           <div className="aspect-video relative bg-gray-900">
             <img src={model.thumbnailUrl || "/placeholder.svg"} alt={model.name} className="object-cover max-h-[495px]" />

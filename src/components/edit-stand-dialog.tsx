@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Loader2, Upload, X, Pencil } from "lucide-react"
+import { Loader2, Upload, Pencil, X } from "lucide-react"
 
 interface EditStandDialogProps {
   standId: string
@@ -22,11 +22,29 @@ interface EditStandDialogProps {
   trigger?: React.ReactNode
 }
 
+type PhotoItem = {
+  id?: string // у существующих фото есть id
+  url?: string // у существующих фото есть url
+  file?: File // у новых фото есть file
+  previewUrl: string
+  isNew: boolean
+}
+
 export default function EditStandDialog({ standId, onSuccess, trigger }: EditStandDialogProps) {
   const [open, setOpen] = useState(false)
   const [formData, setFormData] = useState({ name: "", description: "" })
   const [files, setFiles] = useState<{ construction?: File; design?: File; thumbnail?: File }>({})
-  const [preview, setPreview] = useState<{ thumbnail?: string }>({})
+  const [photos, setPhotos] = useState<PhotoItem[]>([])
+  const [deletedPhotos, setDeletedPhotos] = useState<string[]>([])
+  const [preview, setPreview] = useState<{
+    thumbnail?: string
+    construction?: string
+    design?: string
+  }>({
+    thumbnail: undefined,
+    construction: undefined,
+    design: undefined,
+  })
   const [isLoading, setIsLoading] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -34,6 +52,7 @@ export default function EditStandDialog({ standId, onSuccess, trigger }: EditSta
   const designFileRef = useRef<HTMLInputElement>(null)
   const constructionFileRef = useRef<HTMLInputElement>(null)
   const thumbnailFileRef = useRef<HTMLInputElement>(null)
+  const photosFileRef = useRef<HTMLInputElement>(null)
 
   // Загружаем данные стенда при открытии
   useEffect(() => {
@@ -42,14 +61,27 @@ export default function EditStandDialog({ standId, onSuccess, trigger }: EditSta
       fetch(`/api/models/${standId}`)
         .then((res) => res.json())
         .then((model) => {
-            const data = model.model
+          const data = model.model
           setFormData({
             name: data.name || "",
             description: data.description || "",
           })
-          if (data.thumbnailUrl) {
-            setPreview((prev) => ({ ...prev, thumbnail: data.thumbnailUrl }))
-          }
+
+          setPreview({
+            thumbnail: data.thumbnail || undefined,
+            construction: data.variants?.construction || undefined,
+            design: data.variants?.design || undefined,
+          })
+
+          // заполняем список фото
+          setPhotos(
+            data.photos?.map((p: any) => ({
+              id: p.id,
+              url: p.url,
+              previewUrl: p.url,
+              isNew: false,
+            })) || [],
+          )
         })
         .catch(() => setError("Ошибка загрузки данных модели"))
         .finally(() => setIsLoading(false))
@@ -64,13 +96,29 @@ export default function EditStandDialog({ standId, onSuccess, trigger }: EditSta
     e: React.ChangeEvent<HTMLInputElement>,
     type: "construction" | "design" | "thumbnail",
   ) => {
-    if (e.target.files?.[0]) {
-      const file = e.target.files[0]
-      setFiles((prev) => ({ ...prev, [type]: file }))
-      if (type === "thumbnail") {
-        setPreview((prev) => ({ ...prev, thumbnail: URL.createObjectURL(file) }))
-      }
+    if (!e.target.files) return
+    const file = e.target.files[0]
+    setFiles((prev) => ({ ...prev, [type]: file }))
+    if (type === "thumbnail") {
+      setPreview((prev) => ({ ...prev, thumbnail: URL.createObjectURL(file) }))
     }
+  }
+
+  const handleAddPhotos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return
+    const newItems: PhotoItem[] = Array.from(e.target.files).map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file),
+      isNew: true,
+    }))
+    setPhotos((prev) => [...prev, ...newItems])
+  }
+
+  const handleRemovePhoto = (photo: PhotoItem) => {
+    if (!photo.isNew && photo.id) {
+      setDeletedPhotos((prev) => [...prev, photo.id!])
+    }
+    setPhotos((prev) => prev.filter((p) => p !== photo))
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -82,9 +130,16 @@ export default function EditStandDialog({ standId, onSuccess, trigger }: EditSta
       const form = new FormData()
       form.append("name", formData.name)
       form.append("description", formData.description || "")
+
       if (files.design) form.append("design", files.design)
       if (files.construction) form.append("construction", files.construction)
       if (files.thumbnail) form.append("thumbnail", files.thumbnail)
+
+      // новые фото
+      photos.filter((p) => p.isNew && p.file).forEach((p) => form.append("photos", p.file!))
+
+      // удалённые фото
+      form.append("deletedPhotos", JSON.stringify(deletedPhotos))
 
       const res = await fetch(`/api/models/${standId}`, {
         method: "PUT",
@@ -115,9 +170,7 @@ export default function EditStandDialog({ standId, onSuccess, trigger }: EditSta
       <DialogContent className="sm:max-w-[600px] bg-black/90 border-gray-700 text-white">
         <DialogHeader>
           <DialogTitle>Редактирование стенда</DialogTitle>
-          <DialogDescription className="text-gray-400">
-            Измените данные и при необходимости замените файлы
-          </DialogDescription>
+          <DialogDescription className="text-gray-400">Измените данные и при необходимости замените файлы</DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
@@ -148,42 +201,35 @@ export default function EditStandDialog({ standId, onSuccess, trigger }: EditSta
               />
             </div>
 
-           
-
-            {/* Аналогично construction/design */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="construction-file">Файл конструкции (опционально)</Label>
-              <Input
-                ref={constructionFileRef}
-                type="file"
-                id="construction-file"
-                accept=".glb,.gltf"
-                className="bg-gray-900 border-gray-700"
-                onChange={(e) => handleFileChange(e, "construction")}
-                disabled={isSaving}
-              />
+              <div className="space-y-2">
+                <Label htmlFor="construction-file">Файл конструкции</Label>
+                <Input
+                  ref={constructionFileRef}
+                  type="file"
+                  id="construction-file"
+                  accept=".glb,.gltf"
+                  className="bg-gray-900 border-gray-700"
+                  onChange={(e) => handleFileChange(e, "construction")}
+                  disabled={isSaving}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Файл дизайна</Label>
+                <Input
+                  ref={designFileRef}
+                  type="file"
+                  accept=".glb,.gltf"
+                  className="bg-gray-900 border-gray-700"
+                  onChange={(e) => handleFileChange(e, "design")}
+                  disabled={isSaving}
+                />
+              </div>
             </div>
+
             <div className="space-y-2">
-              <Label>Файл дизайна</Label>
-              <Input
-                ref={designFileRef}
-                type="file"
-                accept=".glb,.gltf"
-                className="bg-gray-900 border-gray-700"
-                onChange={(e) => handleFileChange(e, "design")}
-                disabled={isSaving}
-              />
-            </div>
-            
-            </div>
-            <div className="space-y-2">
-              <Label>Изображение (опционально)</Label>
-              {preview.thumbnail && (
-                <div className="w-20 h-20 mb-2">
-                  <img src={preview.thumbnail} alt="Превью" className="w-full h-full object-cover rounded" />
-                </div>
-              )}
+              <Label>Основное изображение (thumbnail)</Label>
+             
               <Input
                 ref={thumbnailFileRef}
                 type="file"
@@ -192,6 +238,41 @@ export default function EditStandDialog({ standId, onSuccess, trigger }: EditSta
                 disabled={isSaving}
                 className="bg-gray-900 border-gray-700"
               />
+               {preview.thumbnail && (
+                <div className="w-20 h-20 mb-2">
+                  <img src={preview.thumbnail} alt="Превью" className="w-full h-full object-cover rounded" />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <Label>Фотографии</Label>
+             
+              <Input
+                ref={photosFileRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleAddPhotos}
+                disabled={isSaving}
+                className="bg-gray-900 border-gray-700"
+              />
+               {photos.length > 0 && (
+                <div className="flex gap-2 flex-wrap mb-2">
+                  {photos.map((p, i) => (
+                    <div key={i} className="relative">
+                      <img src={p.previewUrl} className="w-20 h-20 object-cover rounded" />
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(p)}
+                        className="absolute -top-2 -right-2 bg-red-500 rounded-full p-1"
+                      >
+                        <X className="w-3 h-3 text-white" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {error && <div className="text-red-400">{error}</div>}

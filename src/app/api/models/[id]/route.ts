@@ -1,15 +1,38 @@
-import { deleteModelFiles, getModelFileUrl, saveModelFile } from "@/lib/file-storage"
+import { deleteModelFiles } from "@/lib/file-storage"
 import { prisma } from "@/lib/prisma"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
+import fs from "fs"
+import { nanoid } from "nanoid"
+import { writeFile } from "fs/promises"
 
-export async function GET(request: NextRequest, { params } : { params: Promise<{ id: string }> }) {
+const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads")
+if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true })
+
+async function saveFile(file: File, subdir: string, filename?: string): Promise<string> {
+  const buffer = Buffer.from(await file.arrayBuffer())
+  const ext = path.extname(file.name || ".bin")
+  const safeName = filename ?? `${nanoid()}${ext}`
+  const dirPath = path.join(UPLOAD_DIR, subdir)
+  if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true })
+
+  const filePath = path.join(dirPath, safeName)
+  await writeFile(filePath, buffer)
+  return `/uploads/${subdir}/${safeName}`
+}
+
+// ===== GET =====
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const model = await prisma.model.findUnique({ where: { id } })
+  const model = await prisma.model.findUnique({
+    where: { id: id },
+    include: { photos: true },
+  })
 
   if (!model) return NextResponse.json({ error: "Model not found" }, { status: 404 })
 
-    const response = {
+  return NextResponse.json({
+    model: {
       ...model,
       url: model.main_file_path,
       variants: {
@@ -17,91 +40,93 @@ export async function GET(request: NextRequest, { params } : { params: Promise<{
         design: model.design_file_path,
       },
       thumbnail: model.thumbnail_path,
-    }
-
-  return NextResponse.json({ model: response })
+      photos: model.photos.map((p) => ({
+        id: p.id,
+        url: p.url,
+      })),
+    },
+  })
 }
-export async function PUT(request: NextRequest, { params }: { params:  Promise<{ id: string }> }) {
-  const { id } = await params
 
+// ===== PUT =====
+export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const {id} = await params
   try {
-    const formData = await request.formData()
+    const formData = await req.formData()
+    const name = formData.get("name") as string
+    const description = formData.get("description") as string
+    const deletedPhotos = formData.get("deletedPhotos")
+      ? JSON.parse(formData.get("deletedPhotos") as string)
+      : []
 
-    const name = formData.get("name") as string | null
-    const description = formData.get("description") as string | null
-    const isPublic = formData.get("isPublic") === "true"
-
-    // файлы
-    const mainFile = formData.get("main") as File | null
     const designFile = formData.get("design") as File | null
     const constructionFile = formData.get("construction") as File | null
     const thumbnailFile = formData.get("thumbnail") as File | null
+    const newPhotos = formData.getAll("photos") as File[]
 
-    // модель из БД
-    const model = await prisma.model.findUnique({ where: { id } })
-    if (!model) {
-      return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
+    const subdir = `models/${id}`
+
+    const updates: any = {
+      name,
+      description,
+      updated_at: new Date(),
     }
 
-    // сохраняем новые файлы, если переданы
-    let mainPath = model.main_file_path
-    if (mainFile && mainFile.size > 0) {
-      mainPath = await saveModelFile(id, mainFile, "main.glb")
+    if (designFile) {
+      updates.design_file_path = await saveFile(designFile, subdir, "design.glb")
+      updates.main_file_path = updates.design_file_path
+    }
+    if (constructionFile) {
+      updates.construction_file_path = await saveFile(constructionFile, subdir, "construction.glb")
+    }
+    if (thumbnailFile) {
+      updates.thumbnail_path = await saveFile(thumbnailFile, subdir, "thumbnail.jpg")
     }
 
-    let designPath = model.design_file_path
-    if (designFile && designFile.size > 0) {
-      designPath = await saveModelFile(id, designFile, "design.glb")
-    }
-
-    let constructionPath = model.construction_file_path
-    if (constructionFile && constructionFile.size > 0) {
-      constructionPath = await saveModelFile(id, constructionFile, "construction.glb")
-    }
-
-    let thumbnailPath = model.thumbnail_path
-    if (thumbnailFile && thumbnailFile.size > 0) {
-      thumbnailPath = await saveModelFile(id, thumbnailFile, "thumbnail.png")
-    }
-
-    // обновляем запись
-    const updated = await prisma.model.update({
-      where: { id },
-      data: {
-        name: name ?? model.name,
-        description: description ?? model.description,
-        is_public: isPublic,
-        main_file_path: mainPath,
-        design_file_path: designPath,
-        construction_file_path: constructionPath,
-        thumbnail_path: thumbnailPath,
-      },
+    // обновляем базовую модель
+    const updatedModel = await prisma.model.update({
+      where: { id: id },
+      data: updates,
     })
 
-    return NextResponse.json({
-      success: true,
-      model: {
-        ...updated,
-        url: updated.main_file_path,
-        variants: {
-          construction: updated.construction_file_path,
-          design: updated.design_file_path,
+    // удаляем выбранные фото
+    if (deletedPhotos.length > 0) {
+      await prisma.modelPhoto.deleteMany({
+        where: { id: { in: deletedPhotos }, modelId: id },
+      })
+    }
+
+    // добавляем новые фото
+    for (const photo of newPhotos) {
+      const photoPath = await saveFile(photo, subdir, `${nanoid()}${path.extname(photo.name)}`)
+      await prisma.modelPhoto.create({
+        data: {
+          id: nanoid(),
+          modelId: id,
+          url: photoPath,
         },
-        thumbnail: updated.thumbnail_path,
-      },
+      })
+    }
+
+    // вернём модель с актуальными фото
+    const finalModel = await prisma.model.findUnique({
+      where: { id: id },
+      include: { photos: true },
     })
+
+    return NextResponse.json({ success: true, model: finalModel })
   } catch (error) {
     console.error("Ошибка обновления модели:", error)
-    return NextResponse.json({ error: "Ошибка обновления модели" }, { status: 500 })
+    return NextResponse.json({ error: "Ошибка при обновлении модели" }, { status: 500 })
   }
 }
 
-export async function DELETE(request: NextRequest, { params } : { params: Promise<{ id: string }> }) {
+// ===== DELETE =====
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-
   try {
     const model = await prisma.model.findUnique({
-      where: { id },
+      where: { id: id },
     })
 
     if (!model) {
@@ -109,10 +134,7 @@ export async function DELETE(request: NextRequest, { params } : { params: Promis
     }
 
     await deleteModelFiles(id)
-
-    await prisma.model.delete({
-      where: { id },
-    })
+    await prisma.model.delete({ where: { id: id } })
 
     return NextResponse.json({
       success: true,

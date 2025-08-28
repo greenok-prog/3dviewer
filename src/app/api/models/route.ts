@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       isPublic,
+      photos: urls.photos ?? [],
       variants: {
         construction: urls.construction,
         design: urls.design,

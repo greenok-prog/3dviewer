@@ -12,6 +12,8 @@ import Link from "next/link"
 import { useMediaQuery } from "@/hooks/use-mobile"
 import { Environment } from '@react-three/drei'
 import i18n from "@/i18n/client"
+import StandGallery from "./StandGallery"
+import { useParams } from "next/navigation"
 
 
 
@@ -370,6 +372,8 @@ function BlackBackground() {
 
 function InfoPanel() {
   const [showInfo, setShowInfo] = useState(false)
+  const [galleryOpen, setGalleryOpen] = useState(false)
+  const { id } = useParams<{ id: string }>()
   
   return (
     <div className="">
@@ -380,10 +384,12 @@ function InfoPanel() {
             Все модели
           
         </Button>
+        
         </a>
         <div className="absolute top-4 left-4 z-10">
         <Button onClick={() => i18n.changeLanguage('en')}>English</Button>
         <Button onClick={() => i18n.changeLanguage('ru')}>Русский</Button>
+        <StandGallery standId={id} />
 
         </div>
         {/* <Button
@@ -682,7 +688,7 @@ useEffect(() => {
           </div>
         </div>
       )}
-
+  
       {!showFallback && (
         <>
           <InfoPanel />
@@ -774,8 +780,10 @@ useEffect(() => {
                 onCameraChange={handleCameraChange}
                 onDoubleTap={handleDoubleTap}
               />
+              
             </Suspense>
           </Canvas>
+          
         </div>
       )}
 
