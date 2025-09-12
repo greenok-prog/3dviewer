@@ -1,12 +1,12 @@
-"use client"
+"use client";
 
-import type React from "react"
+import type React from "react";
 
-import { useState, useRef } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
+import { useState, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 import {
   Dialog,
@@ -16,194 +16,209 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog"
-import { Loader2, Upload, X, Plus } from "lucide-react"
-import { useRouter } from "next/navigation"
+} from "@/components/ui/dialog";
+import { Loader2, Upload, X, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { DialogOverlay } from "@radix-ui/react-dialog";
 
 interface AddStandDialogProps {
-  onSuccess?: () => void
+  onSuccess?: () => void;
 }
 
 export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
-  const router = useRouter()
-  const [open, setOpen] = useState(false)
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     description: "",
-  })
+  });
 
   const [files, setFiles] = useState<{
-    construction?: File
-    design?: File
-    thumbnail?: File,
-    photos?: File[]
-  }>({photos:[]})
+    construction?: File;
+    design?: File;
+    thumbnail?: File;
+    photos?: File[];
+  }>({ photos: [] });
 
-  const [isUploading, setIsUploading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const constructionFileInputRef = useRef<HTMLInputElement>(null)
-  const designFileInputRef = useRef<HTMLInputElement>(null)
-  const thumbnailFileInputRef = useRef<HTMLInputElement>(null)
+  const constructionFileInputRef = useRef<HTMLInputElement>(null);
+  const designFileInputRef = useRef<HTMLInputElement>(null);
+  const thumbnailFileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target
-    setFormData((prev) => ({ ...prev, [name]: value }))
-  }
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
   const handlePhotosChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
-      const selectedFiles = Array.from(e.target.files)
-      const imageFiles = selectedFiles.filter((file) => file.type.startsWith("image/"))
-  
-      if (imageFiles.length === 0) {
-        setError("Можно загружать только изображения")
-        return
+      const selectedFiles = Array.from(e.target.files);
+      const imageFiles = selectedFiles.filter((file) =>
+        file.type.startsWith("image/")
+      );
+
+      if (imageFiles?.length === 0) {
+        setError("Можно загружать только изображения");
+        return;
       }
-  
+
       setFiles((prev) => ({
         ...prev,
         photos: [...prev.photos, ...imageFiles],
-      }))
-      setError(null)
+      }));
+      setError(null);
     }
-  }
+  };
   const removePhoto = (index: number) => {
     setFiles((prev) => {
-      const newPhotos = [...prev.photos]
-      newPhotos.splice(index, 1)
-      return { ...prev, photos: newPhotos }
-    })
-  }  
+      const newPhotos = [...prev.photos];
+      newPhotos.splice(index, 1);
+      return { ...prev, photos: newPhotos };
+    });
+  };
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
-    fileType: "construction" | "design" | "thumbnail",
+    fileType: "construction" | "design" | "thumbnail"
   ) => {
     if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0]
+      const file = e.target.files[0];
 
       // Проверяем тип файла
       if (fileType === "thumbnail") {
         if (!file.type.startsWith("image/")) {
-          setError("Миниатюра должна быть изображением")
-          return
+          setError("Миниатюра должна быть изображением");
+          return;
         }
       } else {
         // Проверяем расширение файла для 3D моделей
-        const validExtensions = [".glb", ".gltf"]
-        const fileExtension = file.name.substring(file.name.lastIndexOf(".")).toLowerCase()
+        const validExtensions = [".glb", ".gltf"];
+        const fileExtension = file.name
+          .substring(file.name.lastIndexOf("."))
+          .toLowerCase();
 
         if (!validExtensions.includes(fileExtension)) {
-          setError(`Файл должен быть в формате GLB или GLTF`)
-          return
+          setError(`Файл должен быть в формате GLB или GLTF`);
+          return;
         }
       }
 
-      setFiles((prev) => ({ ...prev, [fileType]: file }))
-      setError(null)
+      setFiles((prev) => ({ ...prev, [fileType]: file }));
+      setError(null);
 
       // Если это первый файл и название не задано, предлагаем использовать имя файла
-      if (!formData.name && (fileType === "design" || fileType === "construction")) {
-        const fileName = file.name.substring(0, file.name.lastIndexOf("."))
-        setFormData((prev) => ({ ...prev, name: fileName }))
+      if (
+        !formData.name &&
+        (fileType === "design" || fileType === "construction")
+      ) {
+        const fileName = file.name.substring(0, file.name.lastIndexOf("."));
+        setFormData((prev) => ({ ...prev, name: fileName }));
       }
     }
-  }
+  };
 
   const removeFile = (fileType: "construction" | "design" | "thumbnail") => {
     setFiles((prev) => {
-      const newFiles = { ...prev }
-      delete newFiles[fileType]
-      return newFiles
-    })
+      const newFiles = { ...prev };
+      delete newFiles[fileType];
+      return newFiles;
+    });
 
     // Сбрасываем значение input
     if (fileType === "construction" && constructionFileInputRef.current) {
-      constructionFileInputRef.current.value = ""
+      constructionFileInputRef.current.value = "";
     } else if (fileType === "design" && designFileInputRef.current) {
-      designFileInputRef.current.value = ""
+      designFileInputRef.current.value = "";
     } else if (fileType === "thumbnail" && thumbnailFileInputRef.current) {
-      thumbnailFileInputRef.current.value = ""
+      thumbnailFileInputRef.current.value = "";
     }
-  }
+  };
 
   const resetForm = () => {
     setFormData({
       name: "",
       description: "",
-    })
-    setFiles({})
-    setError(null)
+    });
+    setFiles({});
+    setError(null);
 
-    if (constructionFileInputRef.current) constructionFileInputRef.current.value = ""
-    if (designFileInputRef.current) designFileInputRef.current.value = ""
-    if (thumbnailFileInputRef.current) thumbnailFileInputRef.current.value = ""
-  }
+    if (constructionFileInputRef.current)
+      constructionFileInputRef.current.value = "";
+    if (designFileInputRef.current) designFileInputRef.current.value = "";
+    if (thumbnailFileInputRef.current) thumbnailFileInputRef.current.value = "";
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-  
+    e.preventDefault();
+
     if (!files.design) {
-      setError("Необходимо загрузить файл дизайна стенда")
-      return
+      setError("Необходимо загрузить файл дизайна стенда");
+      return;
     }
-  
+
     if (!formData.name) {
-      setError("Необходимо указать название стенда")
-      return
+      setError("Необходимо указать название стенда");
+      return;
     }
-  
-    setIsUploading(true)
-    setError(null)
-  
+
+    setIsUploading(true);
+    setError(null);
+
     try {
-      const form = new FormData()
-      form.append("name", formData.name)
-      form.append("description", formData.description || "")
-      form.append("design", files.design)
-  
+      const form = new FormData();
+      form.append("name", formData.name);
+      form.append("description", formData.description || "");
+      form.append("design", files.design);
+
       if (files.construction) {
-        form.append("construction", files.construction)
+        form.append("construction", files.construction);
       }
       if (files.thumbnail) {
-        form.append("thumbnail", files.thumbnail)
+        form.append("thumbnail", files.thumbnail);
       }
-      if (files.photos.length > 0) {
+      if (files?.photos?.length > 0) {
         files.photos.forEach((photo) => {
-          form.append("photos", photo)
-        })
+          form.append("photos", photo);
+        });
       }
-  
+
       const response = await fetch("/api/models/save", {
         method: "POST",
         body: form,
-      })
-  
-      const result = await response.json()
-  
-      if (!response.ok) throw new Error(result.error || "Ошибка при загрузке модели")
-  
-      setOpen(false)
-      resetForm()
-  
-      if (onSuccess) onSuccess()
-      else router.push("/models")
+      });
+
+      const result = await response.json();
+
+      if (!response.ok)
+        throw new Error(result.error || "Ошибка при загрузке модели");
+
+      setOpen(false);
+      resetForm();
+
+      if (onSuccess) onSuccess();
+      else router.push("/models");
     } catch (err) {
-      console.error("Ошибка загрузки:", err)
-      setError(err instanceof Error ? err.message : "Произошла ошибка при загрузке модели")
+      console.error("Ошибка загрузки:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Произошла ошибка при загрузке модели"
+      );
     } finally {
-      setIsUploading(false)
+      setIsUploading(false);
     }
-  }
-  
-  
+  };
+
   // Вспомогательная функция
   async function convertFileToBase64(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.readAsDataURL(file)
-      reader.onload = () => resolve(reader.result as string)
-      reader.onerror = (error) => reject(error)
-    })
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = (error) => reject(error);
+    });
   }
 
   return (
@@ -214,220 +229,240 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
           Добавить стенд
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[600px] bg-black/90 border-gray-700 text-white">
-        <DialogHeader>
-          <DialogTitle>Добавление нового стенда</DialogTitle>
-          <DialogDescription className="text-gray-400">Загрузите модель вашего выставочного стенда</DialogDescription>
-        </DialogHeader>
+      <DialogOverlay>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-black/90 border-gray-700 text-white">
+          <DialogHeader>
+            <DialogTitle>Добавление нового стенда</DialogTitle>
+            <DialogDescription className="text-gray-400">
+              Загрузите модель вашего выставочного стенда
+            </DialogDescription>
+          </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 mt-4">
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Название стенда</Label>
-              <Input
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleInputChange}
-                placeholder="Введите название стенда"
-                className="bg-gray-900 border-gray-700"
-                disabled={isUploading}
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="description">Описание</Label>
-              <Textarea
-                id="description"
-                name="description"
-                value={formData.description}
-                onChange={handleInputChange}
-                placeholder="Введите описание стенда"
-                className="bg-gray-900 border-gray-700 min-h-[80px]"
-                disabled={isUploading}
-              />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+            <div className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="construction-file">Файл конструкции (опционально)</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    ref={constructionFileInputRef}
-                    id="construction-file"
-                    type="file"
-                    accept=".glb,.gltf"
-                    onChange={(e) => handleFileChange(e, "construction")}
-                    className="bg-gray-900 border-gray-700"
-                    disabled={isUploading}
-                  />
-                  {files.construction && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => removeFile("construction")}
-                      className="border-gray-700 hover:bg-gray-800"
-                      disabled={isUploading}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-                {files.construction && (
-                  <p className="text-xs text-gray-400">
-                    {files.construction.name} ({(files.construction.size / 1024 / 1024).toFixed(2)} МБ)
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="design-file">Файл дизайна (обязательно)</Label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    ref={designFileInputRef}
-                    id="design-file"
-                    type="file"
-                    accept=".glb,.gltf"
-                    onChange={(e) => handleFileChange(e, "design")}
-                    className="bg-gray-900 border-gray-700"
-                    disabled={isUploading}
-                    required
-                  />
-                  {files.design && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={() => removeFile("design")}
-                      className="border-gray-700 hover:bg-gray-800"
-                      disabled={isUploading}
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-                {files.design && (
-                  <p className="text-xs text-gray-400">
-                    {files.design.name} ({(files.design.size / 1024 / 1024).toFixed(2)} МБ)
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="thumbnail">Изображение стенда (опционально)</Label>
-              <div className="flex items-center gap-2">
+                <Label htmlFor="name">Название стенда</Label>
                 <Input
-                  ref={thumbnailFileInputRef}
-                  id="thumbnail"
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => handleFileChange(e, "thumbnail")}
+                  id="name"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  placeholder="Введите название стенда"
                   className="bg-gray-900 border-gray-700"
                   disabled={isUploading}
+                  required
                 />
-                {files.thumbnail && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    onClick={() => removeFile("thumbnail")}
-                    className="border-gray-700 hover:bg-gray-800"
-                    disabled={isUploading}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
               </div>
-              {files.thumbnail && (
+
+              <div className="space-y-2">
+                <Label htmlFor="description">Описание</Label>
+                <Textarea
+                  id="description"
+                  name="description"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  placeholder="Введите описание стенда"
+                  className="bg-gray-900 border-gray-700 min-h-[80px]"
+                  disabled={isUploading}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="construction-file">
+                    Файл конструкции (опционально)
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      ref={constructionFileInputRef}
+                      id="construction-file"
+                      type="file"
+                      accept=".glb,.gltf"
+                      onChange={(e) => handleFileChange(e, "construction")}
+                      className="bg-gray-900 border-gray-700"
+                      disabled={isUploading}
+                    />
+                    {files.construction && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => removeFile("construction")}
+                        className="border-gray-700 hover:bg-gray-800"
+                        disabled={isUploading}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                  {files.construction && (
+                    <p className="text-xs text-gray-400">
+                      {files.construction.name} (
+                      {(files.construction.size / 1024 / 1024).toFixed(2)} МБ)
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="design-file">
+                    Файл дизайна (обязательно)
+                  </Label>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      ref={designFileInputRef}
+                      id="design-file"
+                      type="file"
+                      accept=".glb,.gltf"
+                      onChange={(e) => handleFileChange(e, "design")}
+                      className="bg-gray-900 border-gray-700"
+                      disabled={isUploading}
+                      required
+                    />
+                    {files.design && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => removeFile("design")}
+                        className="border-gray-700 hover:bg-gray-800"
+                        disabled={isUploading}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                  {files.design && (
+                    <p className="text-xs text-gray-400">
+                      {files.design.name} (
+                      {(files.design.size / 1024 / 1024).toFixed(2)} МБ)
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="thumbnail">
+                  Изображение стенда (опционально)
+                </Label>
                 <div className="flex items-center gap-2">
-                  <p className="text-xs text-gray-400">
-                    {files.thumbnail.name} ({(files.thumbnail.size / 1024 / 1024).toFixed(2)} МБ)
-                  </p>
-                  {files.thumbnail.type.startsWith("image/") && (
-                    <div className="w-10 h-10 bg-gray-800 rounded overflow-hidden">
-                      <img
-                        src={URL.createObjectURL(files.thumbnail) || "/placeholder.svg"}
-                        alt="Миниатюра"
-                        className="w-full h-full object-cover"
-                      />
+                  <Input
+                    ref={thumbnailFileInputRef}
+                    id="thumbnail"
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleFileChange(e, "thumbnail")}
+                    className="bg-gray-900 border-gray-700"
+                    disabled={isUploading}
+                  />
+                  {files.thumbnail && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => removeFile("thumbnail")}
+                      className="border-gray-700 hover:bg-gray-800"
+                      disabled={isUploading}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+                {files.thumbnail && (
+                  <div className="flex items-center gap-2">
+                    <p className="text-xs text-gray-400">
+                      {files.thumbnail.name} (
+                      {(files.thumbnail.size / 1024 / 1024).toFixed(2)} МБ)
+                    </p>
+                    {files.thumbnail.type.startsWith("image/") && (
+                      <div className="w-10 h-10 bg-gray-800 rounded overflow-hidden">
+                        <img
+                          src={
+                            URL.createObjectURL(files.thumbnail) ||
+                            "/placeholder.svg"
+                          }
+                          alt="Миниатюра"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label htmlFor="photos">Дополнительные фото</Label>
+                  <Input
+                    id="photos"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handlePhotosChange}
+                    className="bg-gray-900 border-gray-700"
+                    disabled={isUploading}
+                  />
+
+                  {files?.photos?.length > 0 && (
+                    <div className=" mt-2">
+                      {files.photos && files?.photos?.length > 0 && (
+                        <div className="grid overflow-y-auto  grid-cols-3 gap-2 mt-2">
+                          {files.photos.map((file, index) => (
+                            <div key={index} className="relative group">
+                              <img
+                                src={URL.createObjectURL(file)}
+                                alt={`Фото ${index + 1}`}
+                                className="w-full h-24 object-cover rounded"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removePhoto(index)}
+                                className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 opacity-0 group-hover:opacity-100"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
-              <div className="space-y-2">
-  <Label htmlFor="photos">Дополнительные фото</Label>
-  <Input
-    id="photos"
-    type="file"
-    accept="image/*"
-    multiple
-    onChange={handlePhotosChange}
-    className="bg-gray-900 border-gray-700"
-    disabled={isUploading}
-  />
-
-  {files.photos.length > 0 && (
-    <div className="grid grid-cols-3 gap-2 mt-2">
-      {files.photos && files.photos.length > 0 && (
-  <div className="grid grid-cols-3 gap-2 mt-2">
-    {files.photos.map((file, index) => (
-      <div key={index} className="relative group">
-        <img
-          src={URL.createObjectURL(file)}
-          alt={`Фото ${index + 1}`}
-          className="w-full h-24 object-cover rounded"
-        />
-        <button
-          type="button"
-          onClick={() => removePhoto(index)}
-          className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 opacity-0 group-hover:opacity-100"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-    ))}
-  </div>
-)}
-
-    </div>
-  )}
-</div>
-
+              </div>
             </div>
-          </div>
 
-          {error && <div className="bg-red-900/30 border border-red-700 text-red-200 px-4 py-3 rounded">{error}</div>}
+            {error && (
+              <div className="bg-red-900/30 border border-red-700 text-red-200 px-4 py-3 rounded">
+                {error}
+              </div>
+            )}
 
-          <DialogFooter className="mt-6">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              
-              disabled={isUploading}
-            >
-              Отмена
-            </Button>
-            <Button type="submit" disabled={isUploading || !files.design || !formData.name} className="min-w-[120px]">
-              {isUploading ? (
-                <div className="flex items-center gap-2">
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Загрузка...</span>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Upload className="h-4 w-4" />
-                  <span>Загрузить</span>
-                </div>
-              )}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
+            <DialogFooter className="mt-6">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setOpen(false)}
+                disabled={isUploading}
+              >
+                Отмена
+              </Button>
+              <Button
+                type="submit"
+                disabled={isUploading || !files.design || !formData.name}
+                className="min-w-[120px]"
+              >
+                {isUploading ? (
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Загрузка...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Upload className="h-4 w-4" />
+                    <span>Загрузить</span>
+                  </div>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </DialogOverlay>
     </Dialog>
-  )
+  );
 }
-
