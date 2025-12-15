@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma"
 
-export async function getAllModels() {
+export async function getAllModels(name?: string) {
   return prisma.model.findMany({
+    where:{ name: name ? { contains: name, mode: "insensitive" } : undefined },
     orderBy: { created_at: "desc" },
   })
 }

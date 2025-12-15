@@ -4,8 +4,10 @@ import { getAllModels, createModel } from "@/lib/db";
 
 // Получение списка всех моделей
 export async function GET(request: NextRequest) {
+  const { searchParams } = new URL(request.url);
+  
   try {
-    const models = await getAllModels();
+    const models = await getAllModels(searchParams.get("name"));
 
     const formattedModels = models.map((model: any) => ({
       id: model.id,

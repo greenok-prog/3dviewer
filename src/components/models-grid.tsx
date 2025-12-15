@@ -3,13 +3,14 @@
 import { useState, useEffect } from "react"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Loader2, Eye, Trash2, Plus, Pen } from "lucide-react"
+import { Loader2, Eye, Trash2, Plus, Pen, Search } from "lucide-react"
 import Link from "next/link"
 import type { Model } from "@/types/model"
 import Image from "next/image"
 import { useRouter } from "next/navigation"
 import AddStandDialog from "./add-stand-dialog"
 import EditStandDialog from "./edit-stand-dialog"
+import { Input } from "./ui/input"
 
 interface ModelsGridProps {
   initialModels?: Model[]
@@ -20,6 +21,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
   const [models, setModels] = useState<Model[]>(initialModels)
   const [isLoading, setIsLoading] = useState(initialModels.length === 0)
   const [error, setError] = useState<string | null>(null)
+  const [searchTerm, setSearchTerm] = useState("")
 
   const [authorized, setAuthorized] = useState(false)
   useEffect(() => {
@@ -30,11 +32,35 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
   }, [])
 
   useEffect( () => {
-
       fetchModels()
-    
   }, [])
-  
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { value } = e.target
+    setSearchTerm((prev) => value)
+  }
+
+  const searchModels = async () => {
+    try {
+      setIsLoading(true)
+      setError(null)
+
+      const response = await fetch(`/api/models?name=${encodeURIComponent(searchTerm)}`)
+
+      if (!response.ok) {
+        throw new Error("Ошибка загрузки моделей")
+      }
+
+      const data = await response.json()
+      console.log(data);
+      
+      setModels(data.models || [])
+    } catch (err) {
+      console.error("Ошибка загрузки моделей:", err)
+      setError(err instanceof Error ? err.message : "Произошла ошибка при загрузке моделей")
+    } finally {
+      setIsLoading(false)
+    }
+  }
   const fetchModels = async () => {
     try {
       setIsLoading(true)
@@ -57,7 +83,10 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
       setIsLoading(false)
     }
   }
-
+  const resetSearch = () => {
+    setSearchTerm("")
+    fetchModels()
+  }
   const handleDelete = async (id: string) => {
     if (!confirm("Вы уверены, что хотите удалить эту модель?")) {
       return
@@ -103,7 +132,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
     )
   }
 
-  if (models.length === 0) {
+  if (models.length === 0 && searchTerm.length === 0) {
     return (
       <div className="text-center py-12">
         <div className="bg-gray-900/50 border border-gray-800 rounded-lg p-8 max-w-md mx-auto">
@@ -116,9 +145,18 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2 ">
+    <div >
+      <div className="w-full flex justify-end">
+        <div className=" mb-8 flex gap-2 items-center">
+        <Input className="w-72" onChange={handleInputChange} type="text" value={searchTerm} placeholder="Поиск по названию..."/>
+        <Button onClick={searchModels}><Search/></Button>
+        <Button onClick={resetSearch} variant="outline">Сбросить</Button>
+        </div>
+      </div>
      
-      {models.length ?  models.map((model) => (
+     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2 ">
+
+     {models.length ?  models.map((model) => (
         <div key={model.id}>
         <Card
           
@@ -160,8 +198,9 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
         </Card>
         </div>
       )) : (
-        <div>Auai</div>
+        <div className="flex  w-full"> <h3 className="text-xl font-medium mb-2 ">Нет загруженных моделей</h3></div>
       )}
+     </div>
     </div>
   )
 }

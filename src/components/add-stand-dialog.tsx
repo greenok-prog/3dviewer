@@ -167,7 +167,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       if (files.thumbnail) {
         form.append("thumbnail", files.thumbnail)
       }
-      if (files.photos.length > 0) {
+      if (files?.photos?.length > 0) {
         files.photos.forEach((photo) => {
           form.append("photos", photo)
         })
@@ -369,9 +369,9 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
     disabled={isUploading}
   />
 
-  {files.photos.length > 0 && (
+  {files?.photos?.length > 0 && (
     <div className="grid grid-cols-3 gap-2 mt-2">
-      {files.photos && files.photos.length > 0 && (
+      {files.photos && files?.photos?.length > 0 && (
   <div className="grid grid-cols-3 gap-2 mt-2">
     {files.photos.map((file, index) => (
       <div key={index} className="relative group">

@@ -16,7 +16,7 @@ export default function ModelsPage() {
       setAuthorized(true)
     }
   }, [])
-
+  
   const handleAddSuccess = () => {
    
   }
@@ -37,7 +37,9 @@ export default function ModelsPage() {
     <div className="container mx-auto py-8">
       <div className="flex justify-between items-center mb-8 px-2">
         <h1 className="text-3xl font-bold">3D модели</h1>
+        
         {!authorized ? <Button onClick={handleAuthClick}>Войти</Button> : <AddStandDialog onSuccess={handleAddSuccess} />}
+        
         
       </div>
       <ModelsGrid />
