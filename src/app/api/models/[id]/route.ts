@@ -26,7 +26,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
   const model = await prisma.model.findUnique({
     where: { id: id },
-    include: { photos: true },
+    include: { photos: true, videos:true },
   })
 
   if (!model) return NextResponse.json({ error: "Model not found" }, { status: 404 })
@@ -39,6 +39,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         construction: model.construction_file_path,
         design: model.design_file_path,
       },
+      videos: model.videos.map((v) => ({
+        id: v.id,
+        url: v.url,
+      })),
       thumbnail: model.thumbnail_path,
       photos: model.photos.map((p) => ({
         id: p.id,
@@ -49,99 +53,127 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 // ===== PUT =====
-export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const {id} = await params
+// ===== PUT =====
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
   try {
-    const formData = await req.formData()
-    const name = formData.get("name") as string
-    const description = formData.get("description") as string
+    const formData = await req.formData();
+    const name = formData.get("name") as string;
+    const description = formData.get("description") as string;
+
     const deletedPhotos = formData.get("deletedPhotos")
       ? JSON.parse(formData.get("deletedPhotos") as string)
-      : []
+      : [];
+    const deletedVideos = formData.get("deletedVideos")
+      ? JSON.parse(formData.get("deletedVideos") as string)
+      : [];
 
-    const designFile = formData.get("design") as File | null
-    const constructionFile = formData.get("construction") as File | null
-    const thumbnailFile = formData.get("thumbnail") as File | null
-    const newPhotos = formData.getAll("photos") as File[]
+    const designFile = formData.get("design") as File | null;
+    const constructionFile = formData.get("construction") as File | null;
+    const thumbnailFile = formData.get("thumbnail") as File | null;
 
-    const subdir = `models/${id}`
+    const newPhotos = formData.getAll("photos") as File[];
+    const newVideos = formData.getAll("videos") as File[];
 
+    const subdir = `models/${id}`;
     const updates: any = {
       name,
       description,
       updated_at: new Date(),
-    }
+    };
 
     if (designFile) {
-      updates.design_file_path = await saveFile(designFile, subdir, "design.glb")
-      updates.main_file_path = updates.design_file_path
+      updates.design_file_path = await saveFile(designFile, subdir, "design.glb");
+      updates.main_file_path = updates.design_file_path;
     }
     if (constructionFile) {
-      updates.construction_file_path = await saveFile(constructionFile, subdir, "construction.glb")
+      updates.construction_file_path = await saveFile(constructionFile, subdir, "construction.glb");
     }
     if (thumbnailFile) {
-      updates.thumbnail_path = await saveFile(thumbnailFile, subdir, "thumbnail.jpg")
+      updates.thumbnail_path = await saveFile(thumbnailFile, subdir, "thumbnail.jpg");
     }
 
     // обновляем базовую модель
     const updatedModel = await prisma.model.update({
-      where: { id: id },
+      where: { id },
       data: updates,
-    })
+    });
 
     // удаляем выбранные фото
     if (deletedPhotos.length > 0) {
       await prisma.modelPhoto.deleteMany({
         where: { id: { in: deletedPhotos }, modelId: id },
-      })
+      });
     }
 
     // добавляем новые фото
     for (const photo of newPhotos) {
-      const photoPath = await saveFile(photo, subdir, `${nanoid()}${path.extname(photo.name)}`)
+      const photoPath = await saveFile(photo, subdir, `${nanoid()}${path.extname(photo.name)}`);
       await prisma.modelPhoto.create({
-        data: {
-          id: nanoid(),
-          modelId: id,
-          url: photoPath,
-        },
-      })
+        data: { id: nanoid(), modelId: id, url: photoPath },
+      });
     }
 
-    // вернём модель с актуальными фото
-    const finalModel = await prisma.model.findUnique({
-      where: { id: id },
-      include: { photos: true },
-    })
+    // удаляем выбранные видео
+    if (deletedVideos.length > 0) {
+      await prisma.modelVideo.deleteMany({
+        where: { id: { in: deletedVideos }, modelId: id },
+      });
+    }
 
-    return NextResponse.json({ success: true, model: finalModel })
+    // добавляем новые видео
+    for (const video of newVideos) {
+      const videoPath = await saveFile(video, subdir, `${nanoid()}${path.extname(video.name)}`);
+      await prisma.modelVideo.create({
+        data: { id: nanoid(), modelId: id, url: videoPath },
+      });
+    }
+
+    // вернём модель с актуальными фото и видео
+    const finalModel = await prisma.model.findUnique({
+      where: { id },
+      include: { photos: true, videos: true },
+    });
+
+    return NextResponse.json({ success: true, model: finalModel });
   } catch (error) {
-    console.error("Ошибка обновления модели:", error)
-    return NextResponse.json({ error: "Ошибка при обновлении модели" }, { status: 500 })
+    console.error("Ошибка обновления модели:", error);
+    return NextResponse.json({ error: "Ошибка при обновлении модели" }, { status: 500 });
   }
 }
 
 // ===== DELETE =====
-export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
   try {
-    const model = await prisma.model.findUnique({
-      where: { id: id },
-    })
+    const model = await prisma.model.findUnique({ where: { id } });
 
     if (!model) {
-      return NextResponse.json({ error: "Модель не найдена" }, { status: 404 })
+      return NextResponse.json({ error: "Модель не найдена" }, { status: 404 });
     }
 
-    await deleteModelFiles(id)
-    await prisma.model.delete({ where: { id: id } })
+    // удаляем все файлы модели
+    await deleteModelFiles(id); // сюда нужно добавить удаление видео файлов
+
+    // удаляем все фото и видео из БД
+    await prisma.modelPhoto.deleteMany({ where: { modelId: id } });
+    await prisma.modelVideo.deleteMany({ where: { modelId: id } });
+
+    await prisma.model.delete({ where: { id } });
 
     return NextResponse.json({
       success: true,
       message: `Модель ${id} успешно удалена`,
-    })
+    });
   } catch (error) {
-    console.error("Ошибка удаления модели:", error)
-    return NextResponse.json({ error: "Ошибка удаления модели" }, { status: 500 })
+    console.error("Ошибка удаления модели:", error);
+    return NextResponse.json({ error: "Ошибка удаления модели" }, { status: 500 });
   }
 }
+

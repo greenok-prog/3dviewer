@@ -29,6 +29,13 @@ type PhotoItem = {
   previewUrl: string;
   isNew: boolean;
 };
+type VideoItem = {
+  id?: string;
+  url?: string;
+  file?: File;
+  previewUrl: string;
+  isNew: boolean;
+};
 
 export default function EditStandDialog({
   standId,
@@ -43,6 +50,9 @@ export default function EditStandDialog({
     thumbnail?: File;
   }>({});
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
+  const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [deletedVideos, setDeletedVideos] = useState<string[]>([]);
+  const videosFileRef = useRef<HTMLInputElement>(null);
   const [deletedPhotos, setDeletedPhotos] = useState<string[]>([]);
   const [preview, setPreview] = useState<{
     thumbnail?: string;
@@ -61,6 +71,22 @@ export default function EditStandDialog({
   const constructionFileRef = useRef<HTMLInputElement>(null);
   const thumbnailFileRef = useRef<HTMLInputElement>(null);
   const photosFileRef = useRef<HTMLInputElement>(null);
+  const handleAddVideos = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const newItems: VideoItem[] = Array.from(e.target.files).map((file) => ({
+      file,
+      previewUrl: URL.createObjectURL(file),
+      isNew: true,
+    }));
+    setVideos((prev) => [...prev, ...newItems]);
+  };
+
+  const handleRemoveVideo = (video: VideoItem) => {
+    if (!video.isNew && video.id) {
+      setDeletedVideos((prev) => [...prev, video.id!]);
+    }
+    setVideos((prev) => prev.filter((v) => v !== video));
+  };
 
   // Загружаем данные стенда при открытии
   useEffect(() => {
@@ -87,6 +113,14 @@ export default function EditStandDialog({
               id: p.id,
               url: p.url,
               previewUrl: p.url,
+              isNew: false,
+            })) || []
+          );
+          setVideos(
+            data.videos?.map((v: any) => ({
+              id: v.id,
+              url: v.url,
+              previewUrl: v.url,
               isNew: false,
             })) || []
           );
@@ -144,7 +178,9 @@ export default function EditStandDialog({
       if (files.design) form.append("design", files.design);
       if (files.construction) form.append("construction", files.construction);
       if (files.thumbnail) form.append("thumbnail", files.thumbnail);
-
+      videos
+        .filter((v) => v.isNew && v.file)
+        .forEach((v) => form.append("videos", v.file!));
       // новые фото
       photos
         .filter((p) => p.isNew && p.file)
@@ -152,6 +188,7 @@ export default function EditStandDialog({
 
       // удалённые фото
       form.append("deletedPhotos", JSON.stringify(deletedPhotos));
+      form.append("deletedVideos", JSON.stringify(deletedVideos));
 
       const res = await fetch(`/api/models/${standId}`, {
         method: "PUT",
@@ -286,6 +323,38 @@ export default function EditStandDialog({
                       <button
                         type="button"
                         onClick={() => handleRemovePhoto(p)}
+                        className="absolute -top-2 -right-2 bg-red-500 rounded-full p-1"
+                      >
+                        <X className="w-3 h-3 text-white" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Видео</Label>
+              <Input
+                ref={videosFileRef}
+                type="file"
+                accept="video/*"
+                multiple
+                onChange={handleAddVideos}
+                disabled={isSaving}
+                className="bg-gray-900 border-gray-700"
+              />
+              {videos.length > 0 && (
+                <div className="flex gap-2 flex-wrap mb-2">
+                  {videos.map((v, i) => (
+                    <div key={i} className="relative w-32 h-20">
+                      <video
+                        src={v.previewUrl}
+                        className="w-full h-full object-cover rounded"
+                        controls
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveVideo(v)}
                         className="absolute -top-2 -right-2 bg-red-500 rounded-full p-1"
                       >
                         <X className="w-3 h-3 text-white" />

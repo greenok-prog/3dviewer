@@ -38,6 +38,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
     design?: File;
     thumbnail?: File;
     photos?: File[];
+    videos?: File[]; // 👈 новое поле
   }>({ photos: [] });
 
   const [isUploading, setIsUploading] = useState(false);
@@ -118,6 +119,34 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       }
     }
   };
+  const handleVideosChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const selectedFiles = Array.from(e.target.files);
+      const videoFiles = selectedFiles.filter((file) =>
+        file.type.startsWith("video/")
+      );
+
+      if (videoFiles.length === 0) {
+        setError("Можно загружать только видеофайлы");
+        return;
+      }
+
+      setFiles((prev) => ({
+        ...prev,
+        videos: [...(prev.videos || []), ...videoFiles],
+      }));
+
+      setError(null);
+    }
+  };
+
+  const removeVideo = (index: number) => {
+    setFiles((prev) => {
+      const newVideos = [...(prev.videos || [])];
+      newVideos.splice(index, 1);
+      return { ...prev, videos: newVideos };
+    });
+  };
 
   const removeFile = (fileType: "construction" | "design" | "thumbnail") => {
     setFiles((prev) => {
@@ -181,6 +210,11 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       if (files?.photos?.length > 0) {
         files.photos.forEach((photo) => {
           form.append("photos", photo);
+        });
+      }
+      if (files?.videos?.length > 0) {
+        files.videos.forEach((video) => {
+          form.append("videos", video);
         });
       }
 
@@ -424,46 +458,39 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
                     </div>
                   )}
                 </div>
-              
-              <div className="space-y-2">
-  <Label htmlFor="photos">Дополнительные фото</Label>
-  <Input
-    id="photos"
-    type="file"
-    accept="image/*"
-    multiple
-    onChange={handlePhotosChange}
-    className="bg-gray-900 border-gray-700"
-    disabled={isUploading}
-  />
+                <div className="space-y-2">
+                  <Label htmlFor="videos">Видео (mp4, webm, mov)</Label>
+                  <Input
+                    id="videos"
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime"
+                    multiple
+                    onChange={handleVideosChange}
+                    className="bg-gray-900 border-gray-700"
+                    disabled={isUploading}
+                  />
 
-  {files?.photos?.length > 0 && (
-    <div className="grid grid-cols-3 gap-2 mt-2">
-      {files.photos && files?.photos?.length > 0 && (
-  <div className="grid grid-cols-3 gap-2 mt-2">
-    {files.photos.map((file, index) => (
-      <div key={index} className="relative group">
-        <img
-          src={URL.createObjectURL(file)}
-          alt={`Фото ${index + 1}`}
-          className="w-full h-24 object-cover rounded"
-        />
-        <button
-          type="button"
-          onClick={() => removePhoto(index)}
-          className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 opacity-0 group-hover:opacity-100"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-    ))}
-  </div>
-)}
-
-    </div>
-  )}
-</div>
-
+                  {files?.videos?.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2 mt-2">
+                      {files.videos.map((file, index) => (
+                        <div key={index} className="relative group">
+                          <video
+                            src={URL.createObjectURL(file)}
+                            className="w-full h-24 object-cover rounded"
+                            controls
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeVideo(index)}
+                            className="absolute top-1 right-1 bg-black/60 text-white rounded-full p-1 opacity-0 group-hover:opacity-100"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

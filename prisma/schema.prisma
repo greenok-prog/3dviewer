@@ -21,6 +21,7 @@
     thumbnail_path         String?
     construction_file_path String?
     design_file_path       String?
+    videos                 ModelVideo[]
     is_public              Boolean  @default(false)
     created_at             DateTime @default(now())
     updated_at             DateTime @updatedAt
@@ -34,5 +35,12 @@
     order     Int      @default(0) // для сортировки
     createdAt DateTime @default(now())
   }
+
+  model ModelVideo {
+    id      String @id @default(cuid())
+    modelId String
+    url     String
+    model   Model  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+}
 
 

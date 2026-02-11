@@ -1,33 +1,56 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface StandGalleryProps {
-  standId: string,
+  standId: string;
 }
 
+type GalleryItem = {
+  type: "photo" | "video";
+  url: string;
+};
+
 export default function StandGallery({ standId }: StandGalleryProps) {
-  const [open, setOpen] = useState(false)
-  const [photos, setPhotos] = useState<string[]>([])
-  const [currentIndex, setCurrentIndex] = useState(0)
+  const [open, setOpen] = useState(false);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
     fetch(`/api/models/${standId}`)
       .then((res) => res.json())
       .then((data) => {
-        const m = data.model
-        const gallery = []
-        if (m.thumbnail) gallery.push(m.thumbnail)
-        if (m.photos) gallery.push(...m.photos.map((p: any) => p.url))
-        setPhotos(gallery)
-      })
-  }, [standId])
+        const m = data.model;
+        const items: GalleryItem[] = [];
 
-  const prev = () => setCurrentIndex((i) => (i === 0 ? photos.length - 1 : i - 1))
-  const next = () => setCurrentIndex((i) => (i === photos.length - 1 ? 0 : i + 1))
+        if (m.thumbnail) items.push({ type: "photo", url: m.thumbnail });
+        if (m.photos)
+          items.push(
+            ...m.photos.map((p: any) => ({ type: "photo", url: p.url }))
+          );
+        if (m.videos)
+          items.push(
+            ...m.videos.map((v: any) => ({ type: "video", url: v.url }))
+          );
+
+        setGalleryItems(items);
+      });
+  }, [standId]);
+
+  const prev = () =>
+    setCurrentIndex((i) => (i === 0 ? galleryItems.length - 1 : i - 1));
+  const next = () =>
+    setCurrentIndex((i) => (i === galleryItems.length - 1 ? 0 : i + 1));
+
+  if (galleryItems.length === 0) return null; // нет контента — не показываем кнопку
 
   return (
     <>
@@ -39,50 +62,66 @@ export default function StandGallery({ standId }: StandGalleryProps) {
             <DialogTitle>Галерея стенда</DialogTitle>
           </DialogHeader>
 
-          {photos.length > 0 ? (
-            <div className="relative flex items-center justify-center">
-              <button
-                className="absolute left-2 p-2 bg-black/50 rounded-full"
-                onClick={prev}
-              >
-                <ChevronLeft className="w-6 h-6" />
-              </button>
+          <div className="relative flex items-center justify-center">
+            <button
+              className="absolute left-2 p-2 bg-black/50 rounded-full z-10"
+              onClick={prev}
+            >
+              <ChevronLeft className="w-6 h-6" />
+            </button>
 
+            {galleryItems[currentIndex].type === "photo" ? (
               <img
-                src={photos[currentIndex]}
+                src={galleryItems[currentIndex].url}
                 alt="Фото стенда"
                 className="max-h-[70vh] object-contain rounded"
               />
+            ) : (
+              <video
+                src={galleryItems[currentIndex].url}
+                controls
+                className="max-h-[70vh] object-contain rounded"
+              />
+            )}
 
-              <button
-                className="absolute right-2 p-2 bg-black/50 rounded-full"
-                onClick={next}
-              >
-                <ChevronRight className="w-6 h-6" />
-              </button>
-            </div>
-          ) : (
-            <p className="text-center text-gray-400">Нет фотографий</p>
-          )}
+            <button
+              className="absolute right-2 p-2 bg-black/50 rounded-full z-10"
+              onClick={next}
+            >
+              <ChevronRight className="w-6 h-6" />
+            </button>
+          </div>
 
           {/* Превьюшки снизу */}
-          {photos.length > 1 && (
+          {galleryItems.length > 1 && (
             <div className="flex gap-2 mt-4 overflow-x-auto">
-              {photos.map((src, i) => (
-                <img
+              {galleryItems.map((item, i) => (
+                <div
                   key={i}
-                  src={src}
-                  alt="preview"
-                  className={`w-20 h-20 object-cover rounded cursor-pointer border ${
+                  className={`w-20 h-20 rounded cursor-pointer border ${
                     i === currentIndex ? "border-white" : "border-transparent"
-                  }`}
+                  } overflow-hidden`}
                   onClick={() => setCurrentIndex(i)}
-                />
+                >
+                  {item.type === "photo" ? (
+                    <img
+                      src={item.url}
+                      alt="preview"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <video
+                      src={item.url}
+                      className="w-full h-full object-cover"
+                      muted
+                    />
+                  )}
+                </div>
               ))}
             </div>
           )}
         </DialogContent>
       </Dialog>
     </>
-  )
+  );
 }
