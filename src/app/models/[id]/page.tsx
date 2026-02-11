@@ -2,10 +2,14 @@ import ModelDetails from "@/components/model-details";
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 
-type Props = {
-  params: { id: string };
-};
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+interface PageProps {
+  params: {
+    id: string;
+  };
+}
+export async function generateMetadata({
+  params,
+}: PageProps): Promise<Metadata> {
   const { id } = await params;
 
   const res = await prisma.model.findUnique({
