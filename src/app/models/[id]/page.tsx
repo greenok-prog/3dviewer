@@ -2,36 +2,36 @@ import ModelDetails from "@/components/model-details";
 import { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 
-interface PageProps {
-  params: {
-    id: string;
-  };
-}
+// Метаданные
 export async function generateMetadata({
   params,
-}: PageProps): Promise<Metadata> {
-  const { id } = await params;
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params; // ❌ без await
 
-  const res = await prisma.model.findUnique({
-    where: { id },
-  });
+  const model = await prisma.model.findUnique({ where: { id } });
 
-  const model = res;
+  if (!model) {
+    return {
+      title: "Модель не найдена",
+      openGraph: { title: "Модель не найдена" },
+    };
+  }
 
   return {
     title: model.name,
-    openGraph: {
-      title: model.name,
-    },
+    openGraph: { title: model.name },
   };
 }
 
+// Страница модели
 export default async function ModelPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
+  const { id } = await params; // ❌ без await
 
   return (
     <div className="h-full">
