@@ -31,10 +31,10 @@ export default function ModelsPageClient() {
 
   return (
     <div className="container mx-auto py-8">
-      <div className="flex justify-between items-center mb-8 px-2">
+      <div className="flex justify-between md:flex-row flex-col gap-4 items-center mb-8 px-2">
         <h1 className="text-3xl font-bold">3D models</h1>
 
-        <div className="flex items-center gap-4">
+        <div className="md:flex-row flex-col flex items-center gap-4">
           <a
             href="https://wa.me/77071131139"
             className="flex gap-2 items-center hover:text-green-600  hover:fill-green-600"

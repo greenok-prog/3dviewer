@@ -120,7 +120,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
       <div className="flex justify-center items-center py-12">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-gray-400">Загрузка моделей...</p>
+          <p className="text-gray-400">Loading models...</p>
         </div>
       </div>
     );
@@ -129,14 +129,14 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
   if (error) {
     return (
       <div className="bg-red-900/30 border border-red-700 text-red-200 px-6 py-4 rounded-md text-center">
-        <p className="font-medium mb-2">Ошибка загрузки моделей</p>
+        <p className="font-medium mb-2">Error</p>
         <p className="text-sm">{error}</p>
         <Button
           variant="outline"
           className="mt-4 border-red-700 hover:bg-red-800 text-white"
           onClick={fetchModels}
         >
-          Попробовать снова
+          Try again
         </Button>
       </div>
     );
@@ -160,14 +160,14 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
 
   return (
     <div>
-      <div className="w-full flex justify-end">
+      <div className="w-full flex md:justify-end justify-center">
         <div className=" mb-8 flex gap-2 items-center">
           <Input
             className="w-72"
             onChange={handleInputChange}
             type="text"
             value={searchTerm}
-            placeholder="Поиск по названию..."
+            placeholder="search..."
           />
         </div>
       </div>
@@ -175,7 +175,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2 ">
         {filteredModels.length ? (
           filteredModels.map((model) => (
-            <div key={model.id}>
+            <Link href={`/models/${model.id}`} key={model.id}>
               <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale]">
                 <div className="aspect-video bg-black-800 flex items-center justify-center h-[329px]">
                   <img
@@ -197,11 +197,21 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
                 <CardFooter className="pt-2 mt-auto">
                   <div className="flex justify-between w-full md:flex-row flex-col gap-2">
                     {authorized && (
-                      <div className="flex gap-2 items-center md:flex-row flex-col">
+                      <div
+                        className="flex gap-2 items-center md:flex-row flex-col"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                        }}
+                      >
                         <Button
                           size="sm"
                           className="flex w-full md:w-auto"
-                          onClick={() => handleDelete(model.id)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            handleDelete(model.id);
+                          }}
                         >
                           <Trash2 className="h-4 w-4 mr-1" />
                           Удалить
@@ -210,23 +220,21 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
                       </div>
                     )}
                     {/* Убедимся, что кнопка "Просмотр" имеет правильную ссылку */}
-                    <Button size="sm" asChild>
+                    {/* <Button size="sm" asChild>
                       <Link href={`/models/${model.id}`}>
                         <Eye className="h-4 w-4 mr-1" />
                         Просмотр
                       </Link>
-                    </Button>
+                    </Button> */}
                   </div>
                 </CardFooter>
               </Card>
-            </div>
+            </Link>
           ))
         ) : (
           <div className="flex  w-full">
             {" "}
-            <h3 className="text-xl font-medium mb-2 ">
-              Нет загруженных моделей
-            </h3>
+            <h3 className="text-xl font-medium mb-2 ">Nicht gefunden</h3>
           </div>
         )}
       </div>

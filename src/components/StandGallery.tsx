@@ -54,21 +54,26 @@ export default function StandGallery({ standId }: StandGalleryProps) {
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Открыть галерею</Button>
+      <Button
+        className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border"
+        onClick={() => setOpen(true)}
+      >
+        Media
+      </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl bg-black/90 text-white">
           <DialogHeader>
-            <DialogTitle>Галерея стенда</DialogTitle>
+            <DialogTitle>Stand media</DialogTitle>
           </DialogHeader>
 
           <div className="relative flex items-center justify-center">
-            <button
+            <Button
               className="absolute left-2 p-2 bg-black/50 rounded-full z-10"
               onClick={prev}
             >
               <ChevronLeft className="w-6 h-6" />
-            </button>
+            </Button>
 
             {galleryItems[currentIndex].type === "photo" ? (
               <img

@@ -209,13 +209,12 @@ export default function EditStandDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        {trigger || (
-          <Button size="sm" className="flex w-full md:w-auto">
-            <Pencil className="h-4 w-4 mr-2" />
-            Редактировать
-          </Button>
-        )}
+        <Button size="sm" className="flex w-full md:w-auto">
+          <Pencil className="h-4 w-4 mr-2" />
+          Редактировать
+        </Button>
       </DialogTrigger>
+
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto bg-black/90 border-gray-700 text-white">
         <DialogHeader>
           <DialogTitle>Редактирование стенда</DialogTitle>

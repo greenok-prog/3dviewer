@@ -153,10 +153,6 @@ export default function ModelDetails({
         </div>
       }
     >
-      {" "}
-      <Head>
-        <title>{model.name}</title>
-      </Head>
       <div className="w-full h-screen">
         <AdjustableModelViewer
           modelUrl={model.url}

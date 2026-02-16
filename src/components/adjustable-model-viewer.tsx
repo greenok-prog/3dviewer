@@ -410,13 +410,11 @@ function InfoPanel() {
     <div className="">
       <div className="flex">
         <a className="" href="/models">
-          <Button className="absolute md:right-16 right-4 md:block bottom-4  md:top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border">
-            Все модели
+          <Button className="absolute md:right-16 right-4 md:block top-4  md:top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border">
+            All models
           </Button>
         </a>
         <div className="absolute top-4 left-4 z-10">
-          <Button onClick={() => i18n.changeLanguage("en")}>English</Button>
-          <Button onClick={() => i18n.changeLanguage("ru")}>Русский</Button>
           <StandGallery standId={id} />
         </div>
         {/* <Button
@@ -457,26 +455,18 @@ function VariantSwitcher({
 }) {
   const { t } = useTranslation();
   return (
-    <Card className="p-2 bg-black/80 backdrop-blur-sm border-gray-700 text-white min-w-[230px] max-w-[230px]">
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2 px-2 py-1">
-          <Layers className="h-4 w-4 text-gray-400" />
-          <span className="text-sm font-medium">{t("view_variants")}</span>
-        </div>
-        <div className="flex flex-wrap gap-2 p-1">
-          {variants.map((variant) => (
-            <Button
-              key={variant.id}
-              size="sm"
-              variant={currentVariant === variant.id ? "outline" : "default"}
-              onClick={() => onVariantChange(variant.id)}
-            >
-              {variant.name}
-            </Button>
-          ))}
-        </div>
-      </div>
-    </Card>
+    <div>
+      {variants.map((variant) => (
+        <Button
+          key={variant.id}
+          size="sm"
+          variant={currentVariant === variant.id ? "outline" : "default"}
+          onClick={() => onVariantChange(variant.id)}
+        >
+          {variant.name}
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -521,7 +511,7 @@ export default function AdjustableModelViewer({
   const [modelLoaded, setModelLoaded] = useState(false);
   const [modelSize, setModelSize] = useState<THREE.Vector3 | null>(null);
   const [autoFitApplied, setAutoFitApplied] = useState(false);
-  const [showControls, setShowControls] = useState(false);
+  const [showControls, setShowControls] = useState(true);
   const [isCanvasLoading, setIsCanvasLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [webGLContextLost, setWebGLContextLost] = useState(false);
@@ -744,8 +734,8 @@ export default function AdjustableModelViewer({
           <InfoPanel />
 
           {/* Переключатель вариантов стенда */}
-          {(showControls || !isMobile) && (
-            <div className="absolute top-8 right-4 md:right-auto md:left-1/2 transform md:-translate-x-1/2 z-10">
+          {showControls && (
+            <div className="absolute top-24 md:top-8 left-1/2 -translate-x-1/2 md:right-auto  transform  z-10">
               <VariantSwitcher
                 variants={standVariants}
                 currentVariant={currentVariant}
@@ -755,7 +745,7 @@ export default function AdjustableModelViewer({
           )}
 
           {/* Кнопка для показа/скрытия панели управления на мобильных устройствах */}
-          {isMobile && (
+          {/* {isMobile && (
             <div className="absolute top-4 right-4 z-[9999] pointer-events-auto">
               <Button
                 variant="outline"
@@ -770,16 +760,16 @@ export default function AdjustableModelViewer({
                 )}
               </Button>
             </div>
-          )}
+          )} */}
 
           {/* Model controls panel - адаптивное расположение */}
-          {(!isMobile || showControls) && (
+          {/* {(!isMobile || showControls) && (
             <div
               className={`absolute ${
                 isMobile ? "bottom-16 right-4" : "left-4 top-4"
               } z-10`}
             ></div>
-          )}
+          )} */}
         </>
       )}
 
