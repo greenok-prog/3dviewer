@@ -175,7 +175,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2 ">
         {filteredModels.length ? (
           filteredModels.map((model) => (
-            <Link href={`/models/${model.id}`} key={model.id}>
+            <div key={model.id}>
               <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale]">
                 <div className="aspect-video bg-black-800 flex items-center justify-center h-[329px]">
                   <img
@@ -197,13 +197,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
                 <CardFooter className="pt-2 mt-auto">
                   <div className="flex justify-between w-full md:flex-row flex-col gap-2">
                     {authorized && (
-                      <div
-                        className="flex gap-2 items-center md:flex-row flex-col"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                        }}
-                      >
+                      <div className="flex gap-2 items-center md:flex-row flex-col">
                         <Button
                           size="sm"
                           className="flex w-full md:w-auto"
@@ -220,16 +214,16 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
                       </div>
                     )}
                     {/* Убедимся, что кнопка "Просмотр" имеет правильную ссылку */}
-                    {/* <Button size="sm" asChild>
+                    <Button size="sm" asChild>
                       <Link href={`/models/${model.id}`}>
                         <Eye className="h-4 w-4 mr-1" />
-                        Просмотр
+                        View
                       </Link>
-                    </Button> */}
+                    </Button>
                   </div>
                 </CardFooter>
               </Card>
-            </Link>
+            </div>
           ))
         ) : (
           <div className="flex  w-full">

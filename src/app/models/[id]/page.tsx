@@ -20,7 +20,8 @@ export async function generateMetadata({
   }
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
-  const imageUrl = model.thumbnail_path;
+  const imageUrl = baseUrl + model.thumbnail_path;
+
   return {
     title: model.name,
     description: model.description || "3D модель выставочного стенда",
