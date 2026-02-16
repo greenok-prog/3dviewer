@@ -1,5 +1,6 @@
 export const metadata = {
   title: "3DModels",
+  description: "Expo Stands",
   openGraph: {
     title: "3DModels",
   },

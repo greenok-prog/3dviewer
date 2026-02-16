@@ -37,8 +37,8 @@ function GlobalLoader() {
     <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 z-50">
       <div className="flex flex-col items-center gap-4 p-6 bg-black/80 text-white rounded-lg shadow-lg">
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-lg font-medium">Загрузка 3D модели...</p>
-        <p className="text-sm text-gray-300">Пожалуйста, подождите</p>
+        <p className="text-lg font-medium">Loading model...</p>
+        <p className="text-sm text-gray-300">Please wait</p>
       </div>
     </div>
   );

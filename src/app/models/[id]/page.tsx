@@ -8,7 +8,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
-  const { id } = await params; // ❌ без await
+  const { id } = await params;
 
   const model = await prisma.model.findUnique({ where: { id } });
 
@@ -18,10 +18,36 @@ export async function generateMetadata({
       openGraph: { title: "Модель не найдена" },
     };
   }
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
+  const imageUrl = model.thumbnail_path;
   return {
     title: model.name,
-    openGraph: { title: model.name },
+    description: model.description || "3D модель выставочного стенда",
+
+    openGraph: {
+      title: model.name,
+      description: model.description || "3D модель выставочного стенда",
+
+      url: `${baseUrl}/models/${model.id}`,
+      type: "article",
+
+      images: [
+        {
+          url: imageUrl,
+          width: 1200,
+          height: 630,
+          alt: model.name,
+        },
+      ],
+    },
+
+    twitter: {
+      card: "summary_large_image",
+      title: model.name,
+      description: model.description || "3D модель выставочного стенда",
+      images: [imageUrl],
+    },
   };
 }
 
