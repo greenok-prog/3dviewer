@@ -413,7 +413,7 @@ function InfoPanel() {
           <Button className="absolute md:right-16 right-4 md:block top-4  md:top-4 z-99 bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white border">
             All models
           </Button>
-        </a> */}
+        </a> 1 */}
         <div className="absolute top-4 left-4 z-10">
           <StandGallery standId={id} />
         </div>
