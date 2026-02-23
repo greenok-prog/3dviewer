@@ -2,25 +2,27 @@ FROM node:20-alpine
 
 WORKDIR /app
 
-# Устанавливаем зависимости
+# 1️⃣ зависимости (кешируется отдельно)
 COPY package.json package-lock.json ./
-RUN npm ci || (cat /root/.npm/_logs/* && false)
+RUN npm ci
 
-# Копируем весь проект, включая Prisma
-COPY . .
+# 2️⃣ КОПИРУЕМ ТОЛЬКО prisma сначала
 COPY prisma ./prisma
-COPY public ./public
 
-# Указываем переменные окружения для сборки
+# 3️⃣ генерируем prisma client (ВАЖНО ДО build)
+RUN npx prisma generate
+
+# 4️⃣ теперь копируем остальной проект
+COPY . .
+
+# env для next build
 ENV NEXT_PUBLIC_BASE_PATH=/
 ENV BASE_PATH=/
 
-# Генерация Prisma клиента
-RUN npx prisma generate
-
-# Сборка Next.js (с учётом basePath)
+# 5️⃣ build next
 RUN npm run build
 
 EXPOSE 3000
 
-CMD ["npm", "start"]
+# 6️⃣ миграции при старте контейнера
+CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]
