@@ -18,6 +18,7 @@ export async function GET(request: NextRequest) {
       createdAt: model.created_at,
       updatedAt: model.updated_at,
       isPublic: Boolean(model.is_public),
+      area: model.area,
       variants: {
         construction: model.construction_file_path,
         design: model.design_file_path,

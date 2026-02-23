@@ -43,7 +43,11 @@ export default function EditStandDialog({
   trigger,
 }: EditStandDialogProps) {
   const [open, setOpen] = useState(false);
-  const [formData, setFormData] = useState({ name: "", description: "" });
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    area: "",
+  });
   const [files, setFiles] = useState<{
     construction?: File;
     design?: File;
@@ -99,6 +103,7 @@ export default function EditStandDialog({
           setFormData({
             name: data.name || "",
             description: data.description || "",
+            area: data.area || "",
           });
 
           setPreview({
@@ -174,6 +179,7 @@ export default function EditStandDialog({
       const form = new FormData();
       form.append("name", formData.name);
       form.append("description", formData.description || "");
+      form.append("area", formData.area || "");
 
       if (files.design) form.append("design", files.design);
       if (files.construction) form.append("construction", files.construction);
@@ -248,6 +254,18 @@ export default function EditStandDialog({
                 onChange={handleChange}
                 className="bg-gray-900 border-gray-700 min-h-[80px]"
                 disabled={isSaving}
+              />
+            </div>
+            <div>
+              <Label htmlFor="name">Площадь</Label>
+              <Input
+                id="area"
+                name="area"
+                value={formData.area}
+                onChange={handleChange}
+                className="bg-gray-900 border-gray-700"
+                disabled={isSaving}
+                required
               />
             </div>
 

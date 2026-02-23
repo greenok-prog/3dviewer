@@ -31,6 +31,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
   const [formData, setFormData] = useState({
     name: "",
     description: "",
+    area: "",
   });
 
   const [files, setFiles] = useState<{
@@ -169,6 +170,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
     setFormData({
       name: "",
       description: "",
+      area: "",
     });
     setFiles({});
     setError(null);
@@ -200,6 +202,7 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       form.append("name", formData.name);
       form.append("description", formData.description || "");
       form.append("design", files.design);
+      form.append("area", formData.area || "");
 
       if (files.construction) {
         form.append("construction", files.construction);
@@ -297,6 +300,18 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
                   onChange={handleInputChange}
                   placeholder="Введите описание стенда"
                   className="bg-gray-900 border-gray-700 min-h-[80px]"
+                  disabled={isUploading}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="description">Площадь</Label>
+                <Input
+                  id="area"
+                  name="area"
+                  value={formData.area}
+                  onChange={handleInputChange}
+                  placeholder="Введите площадь стенда"
+                  className="bg-gray-900 border-gray-700"
                   disabled={isUploading}
                 />
               </div>

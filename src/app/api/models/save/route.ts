@@ -29,6 +29,7 @@ export async function POST(request: NextRequest) {
 
     const name = formData.get("name") as string | null;
     const description = formData.get("description") as string | null;
+    const area = formData.get("area") as string | null;
 
     const designFile = formData.get("design") as File | null;
     const constructionFile = formData.get("construction") as File | null;
@@ -64,6 +65,7 @@ export async function POST(request: NextRequest) {
         design_file_path: designPath,
         construction_file_path: constructionPath,
         thumbnail_path: thumbnailPath,
+        area: area,
         is_public: true,
         created_at: new Date(),
         updated_at: new Date(),

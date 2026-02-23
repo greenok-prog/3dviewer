@@ -21,6 +21,7 @@
     thumbnail_path         String?
     construction_file_path String?
     design_file_path       String?
+    area                   String?
     videos                 ModelVideo[]
     is_public              Boolean  @default(false)
     created_at             DateTime @default(now())

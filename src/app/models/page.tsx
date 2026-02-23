@@ -3,6 +3,7 @@ export const metadata = {
   description: "Expo Stands",
   openGraph: {
     title: "3DModels",
+    description: "Expo Stands",
   },
 };
 import ModelsPageClient from "@/components/models-page-client";

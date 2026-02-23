@@ -2,7 +2,8 @@ import { deleteModelFiles } from "@/lib/file-storage"
 import { prisma } from "@/lib/prisma"
 import { NextRequest, NextResponse } from "next/server"
 import path from "path"
-import fs from "fs"
+import fs from "fs";
+import {default as fsPr} from "fs/promises";
 import { nanoid } from "nanoid"
 import { writeFile } from "fs/promises"
 
@@ -60,9 +61,15 @@ export async function PUT(
 ) {
   const { id } = await params;
   try {
+
+    const existingModel = await prisma.model.findUnique({
+      where: { id },
+    });
+
     const formData = await req.formData();
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
+    const area = formData.get("area") as string;
 
     const deletedPhotos = formData.get("deletedPhotos")
       ? JSON.parse(formData.get("deletedPhotos") as string)
@@ -82,6 +89,7 @@ export async function PUT(
     const updates: any = {
       name,
       description,
+      area,
       updated_at: new Date(),
     };
 
@@ -93,7 +101,24 @@ export async function PUT(
       updates.construction_file_path = await saveFile(constructionFile, subdir, "construction.glb");
     }
     if (thumbnailFile) {
-      updates.thumbnail_path = await saveFile(thumbnailFile, subdir, "thumbnail.jpg");
+       const newThumbnailPath = await saveFile(thumbnailFile, subdir);
+
+  updates.thumbnail_path = newThumbnailPath;
+
+  // удалить старый файл
+  if (existingModel?.thumbnail_path) {
+    try {
+      const oldPath = path.join(
+        process.cwd(),
+        "public",
+        existingModel.thumbnail_path
+      );
+
+      await fsPr.unlink(oldPath);
+    } catch (e) {
+      console.warn("Не удалось удалить старый thumbnail:", e);
+    }
+  }
     }
 
     // обновляем базовую модель
