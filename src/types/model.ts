@@ -7,7 +7,8 @@ export interface Model {
     createdAt: string
     updatedAt: string
     userId?: string
-    isPublic: boolean
+    isPublic: boolean,
+    area?:string,
     variants?: {
       construction?: string
       design?: string
