@@ -155,9 +155,17 @@ export default function ModelDetails({
     >
       <div className="w-full h-screen">
         <AdjustableModelViewer
-          modelUrl={model.url}
-          constructionUrl={model.variants?.construction}
-          designUrl={model.variants?.design}
+          modelUrl={`${model.url}?v=${model.version}`}
+          constructionUrl={
+            model.variants?.construction
+              ? `${model.variants.construction}?v=${model.version}`
+              : undefined
+          }
+          designUrl={
+            model.variants?.design
+              ? `${model.variants.design}?v=${model.version}`
+              : undefined
+          }
         />
       </div>
     </Suspense>

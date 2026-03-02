@@ -9,6 +9,7 @@ export interface Model {
     userId?: string
     isPublic: boolean,
     area?:string,
+    version: number,
     variants?: {
       construction?: string
       design?: string

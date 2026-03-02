@@ -45,6 +45,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         url: v.url,
       })),
       thumbnail: model.thumbnail_path,
+      version: model.updated_at.getTime(),
       photos: model.photos.map((p) => ({
         id: p.id,
         url: p.url,

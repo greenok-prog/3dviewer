@@ -192,7 +192,7 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
 
                     {model?.area && (
                       <span className="bg-zinc-800 backdrop-blur-sm px-3 py-2 rounded-xl font-bold">
-                        {model?.area} м²
+                        {model?.area} m²
                       </span>
                     )}
                   </div>
