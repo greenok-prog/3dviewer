@@ -1,0 +1,66 @@
+
+  .mouse{
+    fill: white;
+    min-width: 300px;
+    width: 100%;
+    
+  }
+  .mouseLeft {
+    fill: white;
+    animation: leftSequence 4s ease-in-out infinite;
+    transform-origin: center;
+  }
+  
+  .mouseRight {
+    fill: white;
+    animation: rightSequence 4s ease-in-out infinite;
+    transform-origin: center;
+  }
+  
+  /* Левая мигает в первой половине */
+  @keyframes leftSequence {
+    0%   { opacity: 0.4; transform: translateY(0); }
+    10%  { opacity: 1; transform: translateY(6px); }
+    20%  { opacity: 0.4; transform: translateY(0); }
+  
+    30%  { opacity: 1; transform: translateY(6px); }
+    40%  { opacity: 0.4; transform: translateY(0); }
+  
+    50%  { opacity: 0.4; }  /* пауза */
+    100% { opacity: 0.4; }
+  }
+  
+  /* Правая мигает во второй половине */
+  @keyframes rightSequence {
+    0%   { opacity: 0.4; }
+  
+    50%  { opacity: 0.4; }
+    60%  { opacity: 1; transform: translateY(6px); }
+    70%  { opacity: 0.4; transform: translateY(0); }
+  
+    80%  { opacity: 1; transform: translateY(6px); }
+    90%  { opacity: 0.4; transform: translateY(0); }
+  
+    100% { opacity: 0.4; }
+  }
+  
+  @keyframes click {
+    0%, 100% { opacity: 0.4; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(6px); }
+  }
+  .mouseG{
+    width: 100%;
+  }
+  .textLeft {
+    animation: fade 1.4s ease-in-out infinite;
+  }
+  
+  .textRight {
+    animation: fade 1.4s ease-in-out infinite;
+    animation-delay: 0.7s;
+  }
+  
+  @keyframes fade {
+    0%,100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }

@@ -20,6 +20,7 @@ import { Environment } from "@react-three/drei";
 import i18n from "@/i18n/client";
 import StandGallery from "./StandGallery";
 import { useParams } from "next/navigation";
+import MouseHint from "./mouse-hint";
 
 // Типы вариантов стенда
 export type StandVariant = "construction" | "design";
@@ -36,7 +37,8 @@ function GlobalLoader() {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 z-50">
       <div className="flex flex-col items-center gap-4 p-6 bg-black/80 text-white rounded-lg shadow-lg">
-        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        <MouseHint />
+        <Loader2 className="h-10 w-10 animate-spin text-primary mt-8" />
         <p className="text-lg font-medium">Loading model...</p>
         <p className="text-sm text-gray-300">Please wait</p>
       </div>
