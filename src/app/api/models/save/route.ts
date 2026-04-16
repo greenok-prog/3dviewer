@@ -9,12 +9,13 @@ const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads");
 
 if (!fs.existsSync(UPLOAD_DIR)) fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
-// Функция сохранения любого файла
+// Функция сохранения файла
 async function saveFile(file: File, subdir: string, filename?: string): Promise<string> {
   const buffer = Buffer.from(await file.arrayBuffer());
   const ext = path.extname(file.name || ".bin");
   const safeName = filename ?? `${nanoid()}${ext}`;
   const dirPath = path.join(UPLOAD_DIR, subdir);
+
   if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 
   const filePath = path.join(dirPath, safeName);
@@ -35,8 +36,8 @@ export async function POST(request: NextRequest) {
     const constructionFile = formData.get("construction") as File | null;
     const thumbnailFile = formData.get("thumbnail") as File | null;
 
-    const photos = formData.getAll("photos") as File[];   // несколько фото
-    const videos = formData.getAll("videos") as File[];   // несколько видео
+    const photos = formData.getAll("photos") as File[];
+    const videos = formData.getAll("videos") as File[];
 
     if (!designFile) {
       return NextResponse.json({ error: "Файл дизайна обязателен" }, { status: 400 });
@@ -45,17 +46,19 @@ export async function POST(request: NextRequest) {
     const modelId = nanoid();
     const subdir = `models/${modelId}`;
 
-    // Сохраняем основные файлы
+    // 📦 Основные файлы
     const mainPath = await saveFile(designFile, subdir, "main.glb");
     const designPath = await saveFile(designFile, subdir, "design.glb");
+
     const constructionPath = constructionFile
       ? await saveFile(constructionFile, subdir, "construction.glb")
       : null;
+
     const thumbnailPath = thumbnailFile
       ? await saveFile(thumbnailFile, subdir, "thumbnail.jpg")
       : null;
 
-    // Сохраняем модель в Prisma
+    // 💾 Создание модели
     await prisma.model.create({
       data: {
         id: modelId,
@@ -65,22 +68,78 @@ export async function POST(request: NextRequest) {
         design_file_path: designPath,
         construction_file_path: constructionPath,
         thumbnail_path: thumbnailPath,
-        area: area,
+        area,
         is_public: true,
         created_at: new Date(),
         updated_at: new Date(),
       },
     });
 
-    // Сохраняем фото
+    // =====================================================
+    // 📎 ДОПОЛНИТЕЛЬНЫЕ ФАЙЛЫ (динамические вкладки)
+    // =====================================================
+
+    const extraFiles: { file: File; title: string }[] = [];
+
+    formData.forEach((value, key) => {
+      const match = key.match(/files\[(\d+)\]\[(file|title)\]/);
+      if (!match) return;
+
+      const index = Number(match[1]);
+      const type = match[2];
+
+      if (!extraFiles[index]) {
+        extraFiles[index] = { file: null as any, title: "" };
+      }
+
+      if (type === "file" && value instanceof File) {
+        extraFiles[index].file = value;
+      }
+
+      if (type === "title") {
+        extraFiles[index].title = value as string;
+      }
+    });
+
+    if (extraFiles.length > 0) {
+      const filesData = [];
+
+      for (const item of extraFiles) {
+        if (!item?.file) continue;
+
+        const filePath = await saveFile(
+          item.file,
+          path.join(subdir, "files")
+        );
+
+        filesData.push({
+          modelId,
+          title: item.title || "Без названия",
+          file_path: filePath,
+        });
+      }
+
+      if (filesData.length > 0) {
+        await prisma.modelFile.createMany({
+          data: filesData,
+        });
+      }
+    }
+
+    // =====================================================
+    // 📸 Фото
+    // =====================================================
+
     if (photos.length > 0) {
       const photoUrls: string[] = [];
+
       for (const photo of photos) {
         if (photo instanceof File) {
           const photoPath = await saveFile(photo, path.join(subdir, "photos"));
           photoUrls.push(photoPath);
         }
       }
+
       if (photoUrls.length > 0) {
         await prisma.modelPhoto.createMany({
           data: photoUrls.map((url) => ({ modelId, url })),
@@ -88,15 +147,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Сохраняем видео
+    // =====================================================
+    // 🎥 Видео
+    // =====================================================
+
     if (videos.length > 0) {
       const videoUrls: string[] = [];
+
       for (const video of videos) {
         if (video instanceof File) {
           const videoPath = await saveFile(video, path.join(subdir, "videos"));
           videoUrls.push(videoPath);
         }
       }
+
       if (videoUrls.length > 0) {
         await prisma.modelVideo.createMany({
           data: videoUrls.map((url) => ({ modelId, url })),
@@ -105,8 +169,12 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ success: true, modelId });
+
   } catch (error) {
     console.error("Ошибка загрузки модели:", error);
-    return NextResponse.json({ error: "Ошибка при загрузке модели" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Ошибка при загрузке модели" },
+      { status: 500 }
+    );
   }
 }

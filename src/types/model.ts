@@ -1,20 +1,24 @@
 export interface Model {
-    id: string
-    name: string
-    description: string
-    url: string
-    thumbnailUrl: string
-    createdAt: string
-    updatedAt: string
-    userId?: string
-    isPublic: boolean,
-    area?:string,
-    version: number,
-    variants?: {
-      construction?: string
-      design?: string
-    }
+  id: string
+  name: string
+  description: string
+  main_file_path: string
+  thumbnail_path?: string
+  thumbnailUrl?: string
+
+  created_at: string
+  updated_at: string
+
+  is_public: boolean
+  area?: string
+
+  files: ModelFile[]   // ✅ совпадает с Prisma
+
+  variants?: {
+    construction?: string
+    design?: string
   }
+}
   
   export interface ModelFormData {
     name: string
@@ -24,6 +28,16 @@ export interface Model {
     constructionFile?: File
     designFile?: File
     thumbnail?: File
+    files?: {
+      create: {
+        title: string
+        url: string
+      }[]
+    }
+  }
+  export interface ModelFile{
+    title:string,
+    url:string
   }
   
   

@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Loader2, Upload, Pencil, X } from "lucide-react";
+import { Loader2, Upload, Pencil, X, Plus } from "lucide-react";
 
 interface EditStandDialogProps {
   standId: string;
@@ -36,6 +36,13 @@ type VideoItem = {
   previewUrl: string;
   isNew: boolean;
 };
+type ExtraFileItem = {
+  id?: string;
+  title: string;
+  url?: string;
+  file?: File;
+  isNew: boolean;
+};
 
 export default function EditStandDialog({
   standId,
@@ -53,11 +60,13 @@ export default function EditStandDialog({
     design?: File;
     thumbnail?: File;
   }>({});
+  const [isUploading, setIsUploading] = useState(false);
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [deletedVideos, setDeletedVideos] = useState<string[]>([]);
   const videosFileRef = useRef<HTMLInputElement>(null);
   const [deletedPhotos, setDeletedPhotos] = useState<string[]>([]);
+  const [deletedExtraFiles, setDeletedExtraFiles] = useState<string[]>([]);
   const [preview, setPreview] = useState<{
     thumbnail?: string;
     construction?: string;
@@ -74,6 +83,7 @@ export default function EditStandDialog({
   const designFileRef = useRef<HTMLInputElement>(null);
   const constructionFileRef = useRef<HTMLInputElement>(null);
   const thumbnailFileRef = useRef<HTMLInputElement>(null);
+  const [extraFiles, setExtraFiles] = useState<ExtraFileItem[]>([]);
   const photosFileRef = useRef<HTMLInputElement>(null);
   const handleAddVideos = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files) return;
@@ -121,6 +131,16 @@ export default function EditStandDialog({
               isNew: false,
             })) || []
           );
+          const existingExtraFiles =
+            data.files || data.extraFiles || data.fiels || [];
+          setExtraFiles(
+            existingExtraFiles.map((f: any) => ({
+              id: f.id,
+              title: f.title || "",
+              url: f.url,
+              isNew: false, // Обязательно false для старых файлов
+            }))
+          );
           setVideos(
             data.videos?.map((v: any) => ({
               id: v.id,
@@ -140,7 +160,30 @@ export default function EditStandDialog({
   ) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
+  const addExtraFile = () => {
+    setExtraFiles((prev) => [...prev, { title: "", isNew: true }]);
+  };
 
+  const updateExtraFile = (
+    index: number,
+    field: "title" | "file",
+    value: string | File
+  ) => {
+    setExtraFiles((prev) => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const removeExtraFile = (index: number) => {
+    const item = extraFiles[index];
+    // Если файл не новый и у него есть ID, запоминаем его для удаления на сервере
+    if (!item.isNew && item.id) {
+      setDeletedExtraFiles((prev) => [...prev, item.id!]);
+    }
+    setExtraFiles((prev) => prev.filter((_, i) => i !== index));
+  };
   const handleFileChange = (
     e: React.ChangeEvent<HTMLInputElement>,
     type: "construction" | "design" | "thumbnail"
@@ -184,6 +227,29 @@ export default function EditStandDialog({
       if (files.design) form.append("design", files.design);
       if (files.construction) form.append("construction", files.construction);
       if (files.thumbnail) form.append("thumbnail", files.thumbnail);
+      const extraFilesMetadata: {
+        title: string;
+        index: number;
+        id?: string;
+      }[] = [];
+
+      extraFiles.forEach((item, index) => {
+        if (item.isNew && item.file) {
+          // Отправляем файл и сохраняем связь через индекс
+          form.append("extraFiles", item.file);
+          extraFilesMetadata.push({ title: item.title, index });
+        } else if (!item.isNew) {
+          // Для старых файлов отправляем только если изменился заголовок или просто чтобы знать, что они остались
+          extraFilesMetadata.push({
+            title: item.title,
+            id: item.id,
+            index: -1,
+          });
+        }
+      });
+
+      form.append("extraFilesMetadata", JSON.stringify(extraFilesMetadata));
+      form.append("deletedExtraFiles", JSON.stringify(deletedExtraFiles));
       videos
         .filter((v) => v.isNew && v.file)
         .forEach((v) => form.append("videos", v.file!));
@@ -204,6 +270,7 @@ export default function EditStandDialog({
       if (!res.ok) throw new Error(result.error || "Ошибка сохранения");
 
       setOpen(false);
+      setDeletedExtraFiles([]);
       onSuccess?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Произошла ошибка");
@@ -293,6 +360,64 @@ export default function EditStandDialog({
                   disabled={isSaving}
                 />
               </div>
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between ">
+                <Label>Дополнительные вкладки</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addExtraFile}
+                  disabled={isUploading}
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  Добавить
+                </Button>
+              </div>
+
+              {extraFiles.map((item, index) => (
+                <div
+                  key={index}
+                  className="border border-gray-700 rounded p-3 space-y-2"
+                >
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Название вкладки"
+                      value={item.title}
+                      onChange={(e) =>
+                        updateExtraFile(index, "title", e.target.value)
+                      }
+                      className="bg-gray-900 border-gray-700"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => removeExtraFile(index)}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  {/* Показываем информацию о текущем файле */}
+                  {!item.isNew && item.url && (
+                    <p className="text-xs text-blue-400 truncate">
+                      Текущий файл: {item.url.split("/").pop()}
+                    </p>
+                  )}
+
+                  <Input
+                    type="file"
+                    accept=".glb,.gltf"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) updateExtraFile(index, "file", file);
+                    }}
+                    className="bg-gray-900 border-gray-700"
+                  />
+                </div>
+              ))}
             </div>
 
             <div className="space-y-2">

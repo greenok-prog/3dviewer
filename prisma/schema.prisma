@@ -27,7 +27,21 @@
     created_at             DateTime @default(now())
     updated_at             DateTime @updatedAt
     photos                 ModelPhoto[]
+    files                  ModelFile[]
   }
+
+  model ModelFile {
+    id        String   @id @default(cuid())
+    modelId   String
+
+    title     String
+    file_path String
+
+    created_at DateTime @default(now())
+
+    model     Model @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  }
+
   model ModelPhoto {
     id        String   @id @default(cuid())
     modelId   String

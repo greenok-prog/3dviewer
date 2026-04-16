@@ -18,7 +18,7 @@ import Head from "next/head";
 
 interface ModelDetailsProps {
   modelId: string;
-  initialModel?: Model;
+  initialModel?: any;
 }
 
 export default function ModelDetails({
@@ -26,7 +26,7 @@ export default function ModelDetails({
   initialModel,
 }: ModelDetailsProps) {
   const router = useRouter();
-  const [model, setModel] = useState<Model | null>(initialModel || null);
+  const [model, setModel] = useState<any | null>(initialModel || null);
   const [isLoading, setIsLoading] = useState(!initialModel);
   const [error, setError] = useState<string | null>(null);
 
@@ -156,9 +156,10 @@ export default function ModelDetails({
       <div className="w-full h-screen">
         <AdjustableModelViewer
           modelUrl={`${model.url}?v=${model.version}`}
+          files={model.files || []}
           constructionUrl={
             model.variants?.construction
-              ? `${model.variants.construction}?v=${model.version}`
+              ? `${model.variants.construction}?v=${model?.version}`
               : undefined
           }
           designUrl={

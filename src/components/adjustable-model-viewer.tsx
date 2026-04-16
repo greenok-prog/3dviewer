@@ -21,13 +21,14 @@ import i18n from "@/i18n/client";
 import StandGallery from "./StandGallery";
 import { useParams } from "next/navigation";
 import MouseHint from "./mouse-hint";
+import { ModelFile } from "@prisma/client";
 
 // Типы вариантов стенда
 export type StandVariant = "construction" | "design";
 
 // Интерфейс для вариантов стенда
 interface StandVariantInfo {
-  id: StandVariant;
+  id: string;
   name: string;
   url: string;
 }
@@ -419,27 +420,6 @@ function InfoPanel() {
         <div className="absolute top-4 left-4 z-10">
           <StandGallery standId={id} />
         </div>
-        {/* <Button
-          variant="outline"
-          size="icon"
-          className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white absolute top-4 right-4 z-10"
-          onClick={() => setShowInfo(!showInfo)}
-        >
-          <Info className="h-4 w-4" />
-        </Button>
-
-        {showInfo && (
-          <Card className="absolute top-14 right-4 z-99 p-4 mt-2 w-64 bg-black/80 backdrop-blur-sm border-gray-700 text-white">
-            <h3 className="font-medium mb-2">Управление просмотром:</h3>
-            <ul className="text-sm space-y-1 text-gray-300">
-              <li>• Вращение: левая кнопка мыши</li>
-              <li>• Перемещение: правая кнопка мыши</li>
-              <li>• Масштабирование: колесо мыши</li>
-              <li>• Сенсорный экран: два пальца для масштабирования и вращения</li>
-              <li>• Двойной тап: приближение к точке</li>
-            </ul>
-          </Card>
-        )} */}
       </div>
     </div>
   );
@@ -452,17 +432,16 @@ function VariantSwitcher({
   onVariantChange,
 }: {
   variants: StandVariantInfo[];
-  currentVariant: StandVariant;
-  onVariantChange: (variant: StandVariant) => void;
+  currentVariant: string;
+  onVariantChange: (variant: string) => void;
 }) {
-  const { t } = useTranslation();
   return (
-    <div>
+    <div className="flex gap-2 flex-wrap">
       {variants.map((variant) => (
         <Button
           key={variant.id}
           size="sm"
-          variant={currentVariant === variant.id ? "outline" : "default"}
+          variant={currentVariant === variant.id ? "default" : "outline"}
           onClick={() => onVariantChange(variant.id)}
         >
           {variant.name}
@@ -476,15 +455,22 @@ interface AdjustableModelViewerProps {
   modelUrl?: string;
   constructionUrl?: string;
   designUrl?: string;
+  files?: { id: string; title: string; url: string }[];
 }
 export default function AdjustableModelViewer({
   modelUrl = "/exhibition-stand.glb",
   constructionUrl,
   designUrl,
+  files = [],
 }: AdjustableModelViewerProps) {
-  // Определяем варианты стенда (только конструкция и дизайн)
   const { t, i18n } = useTranslation();
-
+  const otherFiles = (files ?? [])
+    .filter((f) => f.url)
+    .map((file) => ({
+      id: file.title.toLowerCase().replace(/\s+/g, "-"),
+      name: file.title,
+      url: file.url,
+    }));
   const standVariants = useMemo<StandVariantInfo[]>(
     () => [
       {
@@ -493,18 +479,19 @@ export default function AdjustableModelViewer({
         url: constructionUrl || modelUrl,
       },
       { id: "design", name: t("design"), url: designUrl || modelUrl },
+      ...otherFiles,
     ],
     [modelUrl, constructionUrl, designUrl, i18n.language]
   );
 
   // Состояние для текущего варианта стенда
-  const [currentVariant, setCurrentVariant] = useState<StandVariant>("design");
+  const [currentVariant, setCurrentVariant] = useState<string>("design");
 
   // Получаем URL текущего варианта
   const currentModelUrl = useMemo(() => {
     const variant = standVariants.find((v) => v.id === currentVariant);
-    return variant ? variant.url : modelUrl;
-  }, [currentVariant, standVariants, modelUrl, i18n.language]);
+    return variant?.url || modelUrl;
+  }, [currentVariant, standVariants, modelUrl]);
 
   const [modelScale, setModelScale] = useState(1);
   const [modelPosition, setModelPosition] = useState<[number, number, number]>([
@@ -565,7 +552,16 @@ export default function AdjustableModelViewer({
       };
     }
   }, []);
-
+  useEffect(() => {
+    if (designUrl) {
+      setCurrentVariant("design");
+    } else if (standVariants.length > 0) {
+      setCurrentVariant(standVariants[0].id);
+    }
+  }, [designUrl, standVariants]);
+  useEffect(() => {
+    console.log("VARIANTS:", standVariants);
+  }, [standVariants]);
   // Обработчик изменения варианта стенда
   const handleVariantChange = (variant: StandVariant) => {
     // Сохраняем текущий вариант
@@ -748,30 +744,30 @@ export default function AdjustableModelViewer({
 
           {/* Кнопка для показа/скрытия панели управления на мобильных устройствах */}
           {/* {isMobile && (
-            <div className="absolute top-4 right-4 z-[9999] pointer-events-auto">
-              <Button
-                variant="outline"
-                size="icon"
-                className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white"
-                onClick={() => setShowControls(!showControls)}
-              >
-                {showControls ? (
-                  <X className="h-4 w-4" />
-                ) : (
-                  <Settings className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-          )} */}
+              <div className="absolute top-4 right-4 z-[9999] pointer-events-auto">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="bg-black/80 backdrop-blur-sm border-gray-700 hover:bg-gray-800 text-white"
+                  onClick={() => setShowControls(!showControls)}
+                >
+                  {showControls ? (
+                    <X className="h-4 w-4" />
+                  ) : (
+                    <Settings className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            )} */}
 
           {/* Model controls panel - адаптивное расположение */}
           {/* {(!isMobile || showControls) && (
-            <div
-              className={`absolute ${
-                isMobile ? "bottom-16 right-4" : "left-4 top-4"
-              } z-10`}
-            ></div>
-          )} */}
+              <div
+                className={`absolute ${
+                  isMobile ? "bottom-16 right-4" : "left-4 top-4"
+                } z-10`}
+              ></div>
+            )} */}
         </>
       )}
 
@@ -824,16 +820,6 @@ export default function AdjustableModelViewer({
           </Canvas>
         </div>
       )}
-
-      {/* Добавим отладочную информацию */}
-      {/* {process.env.NODE_ENV === "development" && !showFallback && (
-        <div className="absolute bottom-4 left-4 z-10 bg-black/80 p-2 rounded text-xs text-gray-300">
-          <div>Модель загружена: {modelLoaded ? "Да" : "Нет"}</div>
-          <div>Вариант: {currentVariant}</div>
-          <div>Масштаб: {modelScale.toFixed(2)}</div>
-          <div>Позиция: [{modelPosition.map((p) => p.toFixed(2)).join(", ")}]</div>
-        </div>
-      )} */}
     </div>
   );
 }

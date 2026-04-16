@@ -27,7 +27,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params
   const model = await prisma.model.findUnique({
     where: { id: id },
-    include: { photos: true, videos:true },
+    include: { photos: true, videos:true, files: true },
   })
 
   if (!model) return NextResponse.json({ error: "Model not found" }, { status: 404 })
@@ -43,6 +43,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       videos: model.videos.map((v) => ({
         id: v.id,
         url: v.url,
+      })),
+      files: model.files.map((f) => ({
+        id: f.id,
+        title: f.title,
+        url: f.file_path,
       })),
       thumbnail: model.thumbnail_path,
       version: model.updated_at.getTime(),
@@ -78,6 +83,13 @@ export async function PUT(
     const deletedVideos = formData.get("deletedVideos")
       ? JSON.parse(formData.get("deletedVideos") as string)
       : [];
+      const extraFilesMetadata = formData.get("extraFilesMetadata") 
+      ? JSON.parse(formData.get("extraFilesMetadata") as string) 
+      : [];
+    const extraFilesBinaries = formData.getAll("extraFiles") as File[]; // Массив новых файлов
+    const deletedExtraFiles = formData.get("deletedExtraFiles") 
+      ? JSON.parse(formData.get("deletedExtraFiles") as string) 
+      : [];
 
     const designFile = formData.get("design") as File | null;
     const constructionFile = formData.get("construction") as File | null;
@@ -105,7 +117,7 @@ export async function PUT(
        const newThumbnailPath = await saveFile(thumbnailFile, subdir);
 
   updates.thumbnail_path = newThumbnailPath;
-
+  
   // удалить старый файл
   if (existingModel?.thumbnail_path) {
     try {
@@ -121,7 +133,9 @@ export async function PUT(
     }
   }
     }
+    const extraFiles: { file: File; title: string }[] = [];
 
+  
     // обновляем базовую модель
     const updatedModel = await prisma.model.update({
       where: { id },
@@ -155,6 +169,58 @@ export async function PUT(
       const videoPath = await saveFile(video, subdir, `${nanoid()}${path.extname(video.name)}`);
       await prisma.modelVideo.create({
         data: { id: nanoid(), modelId: id, url: videoPath },
+      });
+    }
+    let newFilePointer = 0;
+    for (const meta of extraFilesMetadata) {
+      if (meta.id && meta.index === -1) {
+        // Это СТАРЫЙ файл, обновляем только заголовок
+        await prisma.modelFile.update({
+          where: { id: meta.id },
+          data: { title: meta.title },
+        });
+      } else if (meta.index !== -1) {
+        // Это НОВЫЙ файл
+        const file = extraFilesBinaries[newFilePointer];
+        if (file) {
+          const filePath = await saveFile(
+            file,
+            path.join(subdir, "files")
+          );
+    
+          await prisma.modelFile.create({
+            data: {
+              id: nanoid(),
+              modelId: id,
+              title: meta.title || "Без названия",
+              file_path: filePath,
+            },
+          });
+          newFilePointer++; // Сдвигаем указатель к следующему файлу
+        }
+      }
+    }
+    for (const item of extraFiles) {
+      if (!item?.file) continue;
+    
+      const filePath = await saveFile(
+        item.file,
+        path.join(subdir, "files")
+      );
+    
+      await prisma.modelFile.create({
+        data: {
+          id: nanoid(),
+          modelId: id,
+          title: item.title || "Без названия",
+          file_path: filePath,
+        },
+      });
+    }
+  
+    if (deletedExtraFiles.length > 0) {
+      await prisma.modelFile.deleteMany({
+        where: { id: { in: deletedExtraFiles }, modelId: id },
       });
     }
 

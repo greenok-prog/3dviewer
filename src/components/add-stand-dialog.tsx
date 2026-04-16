@@ -48,6 +48,9 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
   const constructionFileInputRef = useRef<HTMLInputElement>(null);
   const designFileInputRef = useRef<HTMLInputElement>(null);
   const thumbnailFileInputRef = useRef<HTMLInputElement>(null);
+  const [extraFiles, setExtraFiles] = useState<
+    { file?: File; title: string }[]
+  >([]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -73,6 +76,28 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
       }));
       setError(null);
     }
+  };
+  const addExtraFile = () => {
+    setExtraFiles((prev) => [...prev, { title: "", file: undefined }]);
+  };
+
+  const updateExtraFile = (
+    index: number,
+    field: "title" | "file",
+    value: string | File
+  ) => {
+    setExtraFiles((prev) => {
+      const updated = [...prev];
+      updated[index] = {
+        ...updated[index],
+        [field]: value,
+      };
+      return updated;
+    });
+  };
+
+  const removeExtraFile = (index: number) => {
+    setExtraFiles((prev) => prev.filter((_, i) => i !== index));
   };
   const removePhoto = (index: number) => {
     setFiles((prev) => {
@@ -220,6 +245,15 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
           form.append("videos", video);
         });
       }
+      extraFiles.forEach((item, index) => {
+        if (!item.file) return;
+
+        form.append(`files[${index}][file]`, item.file);
+        form.append(
+          `files[${index}][title]`,
+          item.title || `File ${index + 1}`
+        );
+      });
 
       const response = await fetch("/api/models/save", {
         method: "POST",
@@ -387,6 +421,79 @@ export default function AddStandDialog({ onSuccess }: AddStandDialogProps) {
                     </p>
                   )}
                 </div>
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between ">
+                  <Label>Дополнительные вкладки</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addExtraFile}
+                    disabled={isUploading}
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Добавить
+                  </Button>
+                </div>
+
+                {extraFiles.map((item, index) => (
+                  <div
+                    key={index}
+                    className="border border-gray-700 rounded p-3 space-y-2"
+                  >
+                    <div className="flex gap-2 space-y-1">
+                      <Input
+                        placeholder="Название вкладки (например Lighting)"
+                        value={item.title}
+                        onChange={(e) =>
+                          updateExtraFile(index, "title", e.target.value)
+                        }
+                        className="bg-gray-900 border-gray-700"
+                        disabled={isUploading}
+                      />
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => removeExtraFile(index)}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+
+                    <Input
+                      type="file"
+                      accept=".glb,.gltf"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+
+                        const ext = file.name
+                          .substring(file.name.lastIndexOf("."))
+                          .toLowerCase();
+
+                        if (![".glb", ".gltf"].includes(ext)) {
+                          setError("Доп. файлы должны быть GLB/GLTF");
+                          return;
+                        }
+
+                        updateExtraFile(index, "file", file);
+                        setError(null);
+                      }}
+                      className="bg-gray-900 border-gray-700"
+                      disabled={isUploading}
+                    />
+
+                    {item.file && (
+                      <p className="text-xs text-gray-400">
+                        {item.file.name} (
+                        {(item.file.size / 1024 / 1024).toFixed(2)} МБ)
+                      </p>
+                    )}
+                  </div>
+                ))}
               </div>
 
               <div className="space-y-2">

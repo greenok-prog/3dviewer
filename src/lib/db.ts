@@ -19,7 +19,13 @@ export async function createModel(data: {
   thumbnail_path?: string
   construction_file_path?: string
   design_file_path?: string
-  is_public: boolean
+  is_public: boolean,
+  files?: {
+    create: {
+      title: string
+      file_path: string
+    }[]
+  }
 }) {
   return prisma.model.create({ data })
 }

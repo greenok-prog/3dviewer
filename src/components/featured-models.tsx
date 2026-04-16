@@ -1,50 +1,54 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardFooter } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { Loader2, Eye } from "lucide-react"
-import Link from "next/link"
-import type { Model } from "@/types/model"
-import Image from "next/image"
-import { useRouter } from "next/navigation"
-import AddStandDialog from "./add-stand-dialog"
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Loader2, Eye } from "lucide-react";
+import Link from "next/link";
+import type { Model } from "@/types/model";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import AddStandDialog from "./add-stand-dialog";
 
 export default function FeaturedModels() {
-  const router = useRouter()
-  const [models, setModels] = useState<Model[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const router = useRouter();
+  const [models, setModels] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchModels()
-  }, [])
+    fetchModels();
+  }, []);
 
   const fetchModels = async () => {
     try {
-      setIsLoading(true)
-      setError(null)
+      setIsLoading(true);
+      setError(null);
 
-      const response = await fetch("/api/models")
+      const response = await fetch("/api/models");
 
       if (!response.ok) {
-        throw new Error("Ошибка загрузки моделей")
+        throw new Error("Ошибка загрузки моделей");
       }
 
-      const data = await response.json()
-      setModels(data.models || [])
+      const data = await response.json();
+      setModels(data.models || []);
     } catch (err) {
-      console.error("Ошибка загрузки моделей:", err)
-      setError(err instanceof Error ? err.message : "Произошла ошибка при загрузке моделей")
+      console.error("Ошибка загрузки моделей:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Произошла ошибка при загрузке моделей"
+      );
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   const handleAddSuccess = () => {
     // Обновляем список моделей после успешного добавления
-    fetchModels()
-  }
+    fetchModels();
+  };
 
   if (isLoading) {
     return (
@@ -54,7 +58,7 @@ export default function FeaturedModels() {
           <p className="text-gray-400">Загрузка моделей...</p>
         </div>
       </div>
-    )
+    );
   }
 
   if (error) {
@@ -62,11 +66,15 @@ export default function FeaturedModels() {
       <div className="bg-red-900/30 border border-red-700 text-red-200 px-6 py-4 rounded-md text-center">
         <p className="font-medium mb-2">Ошибка загрузки моделей</p>
         <p className="text-sm">{error}</p>
-        <Button variant="outline" className="mt-4 border-red-700 hover:bg-red-800 text-white" onClick={fetchModels}>
+        <Button
+          variant="outline"
+          className="mt-4 border-red-700 hover:bg-red-800 text-white"
+          onClick={fetchModels}
+        >
           Попробовать снова
         </Button>
       </div>
-    )
+    );
   }
 
   return (
@@ -78,7 +86,9 @@ export default function FeaturedModels() {
 
       {models.length === 0 ? (
         <div className="text-center py-8 bg-gray-900/50 border border-gray-800 rounded-lg">
-          <p className="text-gray-400 mb-4">У вас пока нет добавленных стендов</p>
+          <p className="text-gray-400 mb-4">
+            У вас пока нет добавленных стендов
+          </p>
           <AddStandDialog onSuccess={handleAddSuccess} />
         </div>
       ) : (
@@ -90,7 +100,10 @@ export default function FeaturedModels() {
             >
               <div className="aspect-video relative bg-gray-900">
                 <Image
-                  src={model.thumbnailUrl || "/placeholder.svg?height=200&width=300"}
+                  src={
+                    model.thumbnail_url ||
+                    "/placeholder.svg?height=200&width=300"
+                  }
                   alt={model.name}
                   fill
                   className="object-cover"
@@ -98,7 +111,9 @@ export default function FeaturedModels() {
               </div>
               <CardContent className="p-4">
                 <h3 className="font-medium text-lg truncate">{model.name}</h3>
-                <p className="text-sm text-gray-400 line-clamp-2 mt-1">{model.description || "Нет описания"}</p>
+                <p className="text-sm text-gray-400 line-clamp-2 mt-1">
+                  {model.description || "Нет описания"}
+                </p>
               </CardContent>
               <CardFooter className="p-4 pt-0 mt-auto">
                 <Button size="sm" className="w-full" asChild>
@@ -113,6 +128,5 @@ export default function FeaturedModels() {
         </div>
       )}
     </div>
-  )
+  );
 }
-
