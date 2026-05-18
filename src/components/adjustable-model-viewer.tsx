@@ -441,7 +441,7 @@ function VariantSwitcher({
         <Button
           key={variant.id}
           size="sm"
-          variant={currentVariant === variant.id ? "default" : "outline"}
+          variant={currentVariant === variant.id ? "outline" : "default"}
           onClick={() => onVariantChange(variant.id)}
         >
           {variant.name}
@@ -473,12 +473,13 @@ export default function AdjustableModelViewer({
     }));
   const standVariants = useMemo<StandVariantInfo[]>(
     () => [
+      { id: "design", name: t("design"), url: designUrl || modelUrl },
       {
         id: "construction",
         name: t("construction"),
         url: constructionUrl || modelUrl,
       },
-      { id: "design", name: t("design"), url: designUrl || modelUrl },
+
       ...otherFiles,
     ],
     [modelUrl, constructionUrl, designUrl, i18n.language]
