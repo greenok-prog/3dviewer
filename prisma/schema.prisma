@@ -58,4 +58,16 @@
     model   Model  @relation(fields: [modelId], references: [id], onDelete: Cascade)
 }
 
+  model StandTemplate {
+    id              String   @id @default(cuid())
+    name            String
+    stand_type      String   // CORNER, INLINE, PENINSULA
+    stand_category  String   // FURNITURE, TV, etc.
+    area            String   // 3x3, 4x3, etc.
+    model_file_path String
+    thumbnail_path  String?
+    created_at      DateTime @default(now())
+    updated_at      DateTime @updatedAt
+  }
+
 

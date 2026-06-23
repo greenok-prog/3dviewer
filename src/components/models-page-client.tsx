@@ -5,6 +5,7 @@ import AddStandDialog from "./add-stand-dialog";
 import ModelsGrid from "./models-grid";
 import PinPrompt from "./pin-prompt";
 import { Button } from "./ui/button";
+import Link from "next/link";
 
 export default function ModelsPageClient() {
   const [authorized, setAuthorized] = useState(false);
@@ -35,6 +36,11 @@ export default function ModelsPageClient() {
         <h1 className="text-3xl font-bold">3D models</h1>
 
         <div className="md:flex-row flex-col flex items-center gap-4">
+          <Link href="/build">
+            <Button variant="outline" className="border-primary">
+              Build Your Stand
+            </Button>
+          </Link>
           <a
             href="https://wa.me/77071131139"
             className="flex gap-2 items-center hover:text-green-600  hover:fill-green-600"
