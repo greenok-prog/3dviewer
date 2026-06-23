@@ -19,11 +19,10 @@ import { Loader2, Upload, Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"]
-const STAND_AREAS = ["2x2", "3x2", "3x3", "4x3", "5x3", "6x3", "6x6"]
-
 interface AddStandTemplateDialogProps {
   onSuccess?: () => void
   existingCategories?: string[]
+  existingAreas?: string[]
   defaultArea?: string
   defaultType?: string
   trigger?: React.ReactNode
@@ -32,6 +31,7 @@ interface AddStandTemplateDialogProps {
 export default function AddStandTemplateDialog({
   onSuccess,
   existingCategories = [],
+  existingAreas = [],
   defaultArea,
   defaultType,
   trigger,
@@ -157,7 +157,7 @@ export default function AddStandTemplateDialog({
                 value={formData.area}
                 onChange={handleSelectChange}
                 placeholder="Select area"
-                options={STAND_AREAS.map((a) => ({ value: a, label: a }))}
+                options={existingAreas.map((a) => ({ value: a, label: a }))}
               />
             </div>
 
@@ -170,7 +170,10 @@ export default function AddStandTemplateDialog({
                     value={formData.stand_category}
                     onChange={handleSelectChange}
                     placeholder="Select category"
-                    options={existingCategories.map((c) => ({ value: c, label: c }))}
+                    options={[
+                      ...(existingCategories.includes("BASE") ? [] : [{ value: "BASE", label: "BASE (empty stand)" }]),
+                      ...existingCategories.map((c) => ({ value: c, label: c })),
+                    ]}
                   />
                   <Button
                     type="button"

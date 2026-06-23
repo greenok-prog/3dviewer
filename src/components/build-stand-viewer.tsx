@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useRef, useEffect, useMemo, useState, useCallback } from "react"
+import { Suspense, useRef, useEffect, useMemo, useState, useCallback, Component, type ReactNode } from "react"
 import { Canvas, useThree } from "@react-three/fiber"
 import {
   OrbitControls,
@@ -12,7 +12,7 @@ import {
 } from "@react-three/drei"
 import * as THREE from "three"
 import { Button } from "@/components/ui/button"
-import { Loader2, RefreshCw, ArrowLeft } from "lucide-react"
+import { Loader2, RefreshCw, ArrowLeft, PanelRightOpen, PanelRightClose } from "lucide-react"
 import Link from "next/link"
 import MouseHint from "./mouse-hint"
 
@@ -65,6 +65,20 @@ function Floor() {
       <meshBasicMaterial color="#2a2a2a" />
     </mesh>
   )
+}
+
+class ModelErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  constructor(props: { children: ReactNode }) {
+    super(props)
+    this.state = { hasError: false }
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+  render() {
+    if (this.state.hasError) return null
+    return this.props.children
+  }
 }
 
 function BuildModel({
@@ -170,25 +184,13 @@ function Loader() {
   )
 }
 
-function AutoFitCamera({ fitTrigger }: { fitTrigger: number }) {
-  const { camera } = useThree()
-  const controlsRef = useRef<any>(null)
-
-  useEffect(() => {
-    if (fitTrigger > 0 && controlsRef.current) {
-      camera.position.set(15, 12, 15)
-      controlsRef.current.target.set(0, 2, 0)
-      controlsRef.current.update()
-    }
-  }, [fitTrigger, camera])
-
+function SceneControls() {
   return (
     <OrbitControls
-      ref={controlsRef}
       enableDamping
       dampingFactor={0.1}
-      minDistance={2}
-      maxDistance={200}
+      minDistance={1}
+      maxDistance={100}
       enablePan
       autoRotate={false}
       target={[0, 2, 0]}
@@ -220,7 +222,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const [modelScale, setModelScale] = useState(1)
   const [modelPosition, setModelPosition] = useState<[number, number, number]>([0, 0, 0])
   const [autoFitApplied, setAutoFitApplied] = useState(false)
-  const [cameraFitTrigger, setCameraFitTrigger] = useState(0)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   const baseStand = useMemo(
@@ -240,7 +242,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     [stands, activeCategories]
   )
 
-  const hasAnything = baseStand || addonStands.length > 0
+  const hasAnything = stands.length > 0
 
   const fetchStands = useCallback(async () => {
     try {
@@ -286,13 +288,12 @@ export default function BuildStandViewer({ area }: { area: string }) {
         const center = box.getCenter(new THREE.Vector3())
         const maxDim = Math.max(size.x, size.y, size.z)
         if (maxDim > 0.1) {
-          const targetSize = 8
+          const targetSize = 5
           const newScale = Math.max(0.01, Math.min(targetSize / maxDim, 10))
           setModelScale(newScale)
-          setModelPosition([-center.x * newScale, -box.min.y * newScale, -center.z * newScale])
+          setModelPosition([-center.x * newScale, 0, -center.z * newScale])
         }
         setAutoFitApplied(true)
-        setCameraFitTrigger((prev) => prev + 1)
       }
     },
     [autoFitApplied]
@@ -314,7 +315,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const showFallback = webGLContextLost
 
   return (
-    <div className="relative w-full h-screen bg-black">
+    <div className="relative w-full h-screen bg-black overflow-hidden">
       {isCanvasLoading && !showFallback && hasAnything && <GlobalLoader />}
       {showFallback && <WebGLErrorFallback onRetry={handleRetry} />}
 
@@ -353,25 +354,51 @@ export default function BuildStandViewer({ area }: { area: string }) {
         </a>
       </div>
 
-      {/* Category buttons on the right (multi-select toggle, excluding BASE) */}
+      {/* Sidebar toggle button */}
+      {addonCategories.length > 0 && !sidebarOpen && (
+        <button
+          onClick={() => setSidebarOpen(true)}
+          className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white"
+        >
+          <PanelRightOpen className="h-5 w-5" />
+        </button>
+      )}
+
+      {/* Category sidebar */}
       {addonCategories.length > 0 && (
-        <div className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
-          {addonCategories.map((category) => {
-            const isActive = activeCategories.includes(category)
-            return (
-              <button
-                key={category}
-                onClick={() => handleCategoryToggle(category)}
-                className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-all border min-w-[120px] text-left ${
-                  isActive
-                    ? "bg-white text-black border-white"
-                    : "bg-black/80 backdrop-blur-sm text-gray-300 border-gray-700 hover:border-white/40 hover:text-white"
-                }`}
-              >
-                {category}
-              </button>
-            )
-          })}
+        <div
+          className={`absolute right-0 top-0 bottom-0 z-20 flex flex-col bg-black/90 backdrop-blur-sm border-l border-gray-800 transition-transform duration-300 ${
+            sidebarOpen ? "translate-x-0" : "translate-x-full"
+          }`}
+          style={{ width: 200 }}
+        >
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
+            <span className="text-sm font-semibold text-gray-300">Options</span>
+            <button
+              onClick={() => setSidebarOpen(false)}
+              className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="flex flex-col gap-1 p-3 overflow-y-auto flex-1">
+            {addonCategories.map((category) => {
+              const isActive = activeCategories.includes(category)
+              return (
+                <button
+                  key={category}
+                  onClick={() => handleCategoryToggle(category)}
+                  className={`px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left ${
+                    isActive
+                      ? "bg-white text-black"
+                      : "text-gray-400 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  {category}
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -401,7 +428,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
               canvasRef.current = gl.domElement
             }}
           >
-            <PerspectiveCamera makeDefault position={[15, 12, 15]} fov={45} />
+            <PerspectiveCamera makeDefault position={[-25, 18, 25]} fov={45} />
             <Floor />
             <Suspense>
               <ambientLight intensity={0.8} castShadow={false} />
@@ -409,28 +436,32 @@ export default function BuildStandViewer({ area }: { area: string }) {
               <Environment files="/hdrs/venice_sunset_1k.hdr" background={false} />
               {/* Base stand — always visible */}
               {baseStand && (
-                <BuildModel
-                  key={baseStand.id}
-                  url={baseStand.model_file_path}
-                  scale={modelScale}
-                  position={modelPosition}
-                  onLoad={handleModelLoad}
-                />
+                <ModelErrorBoundary key={`eb-${baseStand.id}`}>
+                  <BuildModel
+                    key={baseStand.id}
+                    url={baseStand.model_file_path}
+                    scale={modelScale}
+                    position={modelPosition}
+                    onLoad={handleModelLoad}
+                  />
+                </ModelErrorBoundary>
               )}
               {/* Addon layers — preloaded, toggled via visible prop */}
               {stands
                 .filter((s) => s.stand_category.toUpperCase() !== BASE_CATEGORY)
                 .map((stand) => (
-                  <BuildModel
-                    key={stand.id}
-                    url={stand.model_file_path}
-                    scale={modelScale}
-                    position={modelPosition}
-                    onLoad={handleModelLoad}
-                    visible={activeCategories.includes(stand.stand_category)}
-                  />
+                  <ModelErrorBoundary key={`eb-${stand.id}`}>
+                    <BuildModel
+                      key={stand.id}
+                      url={stand.model_file_path}
+                      scale={modelScale}
+                      position={modelPosition}
+                      onLoad={handleModelLoad}
+                      visible={activeCategories.includes(stand.stand_category)}
+                    />
+                  </ModelErrorBoundary>
                 ))}
-              <AutoFitCamera fitTrigger={cameraFitTrigger} />
+              <SceneControls />
             </Suspense>
           </Canvas>
         </div>

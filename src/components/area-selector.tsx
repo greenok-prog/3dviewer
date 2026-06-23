@@ -1,23 +1,49 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import Link from "next/link"
+import { Loader2 } from "lucide-react"
 
-const STANDARD_AREAS = [
-  { size: "2x2", sqm: 4 },
-  { size: "3x2", sqm: 6 },
-  { size: "3x3", sqm: 9 },
-  { size: "4x3", sqm: 12 },
-  { size: "5x3", sqm: 15 },
-  { size: "6x3", sqm: 18 },
-  { size: "6x6", sqm: 36 },
-]
+interface StandArea {
+  id: string
+  size: string
+  sqm: number
+}
 
 export default function AreaSelector() {
+  const [areas, setAreas] = useState<StandArea[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    fetch("/api/stands/manage-areas")
+      .then((r) => r.json())
+      .then((data) => setAreas(data.areas || []))
+      .catch(console.error)
+      .finally(() => setIsLoading(false))
+  }, [])
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center py-12">
+        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+      </div>
+    )
+  }
+
+  if (areas.length === 0) {
+    return (
+      <div className="text-center py-12 text-gray-500">
+        <p className="text-lg mb-2">No areas configured yet</p>
+        <p className="text-sm">Add areas in the admin panel</p>
+      </div>
+    )
+  }
+
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-6 max-w-4xl mx-auto">
-      {STANDARD_AREAS.map(({ size, sqm }) => (
+      {areas.map(({ id, size, sqm }) => (
         <Link
-          key={size}
+          key={id}
           href={`/build/${size}`}
           className="group relative flex flex-col items-center justify-center p-8 bg-white/5 border border-gray-800 rounded-xl hover:border-white/30 hover:bg-white/10 transition-all duration-200"
         >

@@ -70,4 +70,10 @@
     updated_at      DateTime @updatedAt
   }
 
+  model StandArea {
+    id   String @id @default(cuid())
+    size String @unique // 3x3, 4x3, etc.
+    sqm  Int    // square meters (9, 12, etc.)
+  }
+
 

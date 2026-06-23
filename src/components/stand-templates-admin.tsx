@@ -2,10 +2,17 @@
 
 import { useState, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
-import { Loader2, Trash2, ArrowLeft, Plus } from "lucide-react"
+import { Loader2, Trash2, ArrowLeft, Plus, X } from "lucide-react"
 import Link from "next/link"
+import { Input } from "@/components/ui/input"
 import AddStandTemplateDialog from "./add-stand-template-dialog"
 import PinPrompt from "./pin-prompt"
+
+interface StandArea {
+  id: string
+  size: string
+  sqm: number
+}
 
 interface StandTemplate {
   id: string
@@ -23,11 +30,13 @@ const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"]
 function GroupedStandTable({
   stands,
   categories,
+  areas,
   onDelete,
   onRefresh,
 }: {
   stands: StandTemplate[]
   categories: string[]
+  areas: string[]
   onDelete: (id: string) => void
   onRefresh: () => void
 }) {
@@ -57,6 +66,7 @@ function GroupedStandTable({
                     defaultArea={area}
                     defaultType={type}
                     existingCategories={categories}
+                    existingAreas={areas}
                     onSuccess={onRefresh}
                     trigger={
                       <Button size="sm" variant="ghost" className="h-7 text-xs">
@@ -113,6 +123,7 @@ function GroupedStandTable({
                     defaultArea={area}
                     defaultType={type}
                     existingCategories={categories}
+                    existingAreas={areas}
                     onSuccess={onRefresh}
                     trigger={
                       <Button size="sm" variant="ghost" className="h-7 text-xs text-gray-500">
@@ -137,6 +148,11 @@ export default function StandTemplatesAdmin() {
   const [stands, setStands] = useState<StandTemplate[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [categories, setCategories] = useState<string[]>([])
+  const [areas, setAreas] = useState<StandArea[]>([])
+  const [newAreaSize, setNewAreaSize] = useState("")
+  const [newAreaSqm, setNewAreaSqm] = useState("")
+
+  const areaStrings = useMemo(() => areas.map((a) => a.size), [areas])
 
   useEffect(() => {
     const verified = localStorage.getItem("pinVerified")
@@ -146,8 +162,56 @@ export default function StandTemplatesAdmin() {
   }, [])
 
   useEffect(() => {
-    if (authorized) fetchStands()
+    if (authorized) {
+      fetchStands()
+      fetchAreas()
+    }
   }, [authorized])
+
+  const fetchAreas = async () => {
+    try {
+      const res = await fetch("/api/stands/manage-areas")
+      const data = await res.json()
+      setAreas(data.areas || [])
+    } catch (err) {
+      console.error("Error fetching areas:", err)
+    }
+  }
+
+  const addArea = async () => {
+    if (!newAreaSize || !newAreaSqm) return
+    try {
+      const res = await fetch("/api/stands/manage-areas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ size: newAreaSize, sqm: Number(newAreaSqm) }),
+      })
+      if (!res.ok) {
+        const data = await res.json()
+        alert(data.error || "Error adding area")
+        return
+      }
+      setNewAreaSize("")
+      setNewAreaSqm("")
+      fetchAreas()
+    } catch (err) {
+      console.error("Error adding area:", err)
+    }
+  }
+
+  const deleteArea = async (id: string) => {
+    if (!confirm("Delete this area?")) return
+    try {
+      await fetch("/api/stands/manage-areas", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      })
+      fetchAreas()
+    } catch (err) {
+      console.error("Error deleting area:", err)
+    }
+  }
 
   const fetchStands = async () => {
     try {
@@ -212,7 +276,52 @@ export default function StandTemplatesAdmin() {
           <AddStandTemplateDialog
             onSuccess={fetchStands}
             existingCategories={categories}
+            existingAreas={areaStrings}
           />
+        </div>
+      </div>
+
+      {/* Area management */}
+      <div className="mb-8 border border-gray-800 rounded-lg p-4">
+        <h2 className="text-lg font-semibold mb-3">Areas</h2>
+        <div className="flex flex-wrap gap-2 mb-3">
+          {areas.map((area) => (
+            <div
+              key={area.id}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-white/10 rounded-lg text-sm"
+            >
+              <span className="font-medium">{area.size}</span>
+              <span className="text-gray-400">({area.sqm} m²)</span>
+              <button
+                onClick={() => deleteArea(area.id)}
+                className="ml-1 text-gray-500 hover:text-red-400"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+          {areas.length === 0 && (
+            <span className="text-gray-500 text-sm">No areas yet</span>
+          )}
+        </div>
+        <div className="flex gap-2 items-center">
+          <Input
+            value={newAreaSize}
+            onChange={(e) => setNewAreaSize(e.target.value)}
+            placeholder="Size (e.g. 3x3)"
+            className="w-32"
+          />
+          <Input
+            value={newAreaSqm}
+            onChange={(e) => setNewAreaSqm(e.target.value)}
+            placeholder="m²"
+            type="number"
+            className="w-20"
+          />
+          <Button size="sm" onClick={addArea} disabled={!newAreaSize || !newAreaSqm}>
+            <Plus className="h-4 w-4 mr-1" />
+            Add
+          </Button>
         </div>
       </div>
 
@@ -229,10 +338,11 @@ export default function StandTemplatesAdmin() {
           <AddStandTemplateDialog
             onSuccess={fetchStands}
             existingCategories={categories}
+            existingAreas={areaStrings}
           />
         </div>
       ) : (
-        <GroupedStandTable stands={stands} categories={categories} onDelete={handleDelete} onRefresh={fetchStands} />
+        <GroupedStandTable stands={stands} categories={categories} areas={areaStrings} onDelete={handleDelete} onRefresh={fetchStands} />
       )}
     </div>
   )
