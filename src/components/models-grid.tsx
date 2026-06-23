@@ -175,8 +175,8 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2 ">
         {filteredModels.length ? (
           filteredModels.map((model) => (
-            <div key={model.id}>
-              <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale]">
+            <Link key={model.id} href={`/models/${model.id}`} className="block">
+              <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale] cursor-pointer">
                 <div className="aspect-video bg-black-800 flex items-center justify-center h-[329px] relative">
                   <img
                     src={model.thumbnailUrl || "/placeholder.svg"}
@@ -202,36 +202,29 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
                     {model.description || "Нет описания"}
                   </p>
                 </CardContent>
-                <CardFooter className="pt-2 mt-auto">
-                  <div className="flex justify-between w-full md:flex-row flex-col gap-2">
-                    {authorized && (
-                      <div className="flex gap-2 items-center md:flex-row flex-col">
-                        <Button
-                          size="sm"
-                          className="flex w-full md:w-auto"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            handleDelete(model.id);
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4 mr-1" />
-                          Удалить
-                        </Button>
+                {authorized && (
+                  <CardFooter className="pt-2 mt-auto">
+                    <div className="flex gap-2 items-center md:flex-row flex-col w-full">
+                      <Button
+                        size="sm"
+                        className="flex w-full md:w-auto"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          handleDelete(model.id);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4 mr-1" />
+                        Удалить
+                      </Button>
+                      <div onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}>
                         <EditStandDialog standId={model.id} />
                       </div>
-                    )}
-                    {/* Убедимся, что кнопка "Просмотр" имеет правильную ссылку */}
-                    <Button size="sm" asChild>
-                      <Link href={`/models/${model.id}`}>
-                        <Eye className="h-4 w-4 mr-1" />
-                        View
-                      </Link>
-                    </Button>
-                  </div>
-                </CardFooter>
+                    </div>
+                  </CardFooter>
+                )}
               </Card>
-            </div>
+            </Link>
           ))
         ) : (
           <div className="flex  w-full">

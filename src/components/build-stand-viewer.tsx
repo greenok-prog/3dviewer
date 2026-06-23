@@ -71,11 +71,13 @@ function BuildModel({
   url,
   scale = 1,
   position = [0, 0, 0] as [number, number, number],
+  visible = true,
   onLoad,
 }: {
   url: string
   scale?: number
   position?: [number, number, number]
+  visible?: boolean
   onLoad?: (scene: THREE.Group) => void
 }) {
   const { scene } = useGLTF(url, undefined)
@@ -134,10 +136,10 @@ function BuildModel({
       }
     })
 
-    queueMicrotask(() => onLoad(clonedScene))
+    setTimeout(() => onLoad(clonedScene), 0)
   }, [onLoad, clonedScene])
 
-  return <primitive ref={modelRef} object={clonedScene} scale={scale} position={position} visible={true} />
+  return <primitive ref={modelRef} object={clonedScene} scale={scale} position={position} visible={visible} />
 }
 
 function Loader() {
@@ -205,12 +207,13 @@ function EmptyStandPlaceholder() {
   )
 }
 
+const BASE_CATEGORY = "BASE"
+
 export default function BuildStandViewer({ area }: { area: string }) {
   const [activeType, setActiveType] = useState<StandType>("CORNER")
   const [categories, setCategories] = useState<string[]>([])
-  const [activeCategory, setActiveCategory] = useState<string | null>(null)
+  const [activeCategories, setActiveCategories] = useState<string[]>([])
   const [stands, setStands] = useState<StandTemplate[]>([])
-  const [currentStand, setCurrentStand] = useState<StandTemplate | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isCanvasLoading, setIsCanvasLoading] = useState(true)
   const [webGLContextLost, setWebGLContextLost] = useState(false)
@@ -219,6 +222,25 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const [autoFitApplied, setAutoFitApplied] = useState(false)
   const [cameraFitTrigger, setCameraFitTrigger] = useState(0)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+
+  const baseStand = useMemo(
+    () => stands.find((s) => s.stand_category.toUpperCase() === BASE_CATEGORY),
+    [stands]
+  )
+
+  const addonCategories = useMemo(
+    () => categories.filter((c) => c.toUpperCase() !== BASE_CATEGORY),
+    [categories]
+  )
+
+  const addonStands = useMemo(
+    () => stands.filter(
+      (s) => s.stand_category.toUpperCase() !== BASE_CATEGORY && activeCategories.includes(s.stand_category)
+    ),
+    [stands, activeCategories]
+  )
+
+  const hasAnything = baseStand || addonStands.length > 0
 
   const fetchStands = useCallback(async () => {
     try {
@@ -231,18 +253,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
 
       const uniqueCategories = [...new Set(fetchedStands.map((s) => s.stand_category))]
       setCategories(uniqueCategories)
-
-      if (uniqueCategories.length > 0) {
-        const cat = activeCategory && uniqueCategories.includes(activeCategory)
-          ? activeCategory
-          : uniqueCategories[0]
-        setActiveCategory(cat)
-        const match = fetchedStands.find((s) => s.stand_category === cat)
-        setCurrentStand(match || null)
-      } else {
-        setActiveCategory(null)
-        setCurrentStand(null)
-      }
+      setActiveCategories([])
     } catch (err) {
       console.error("Error fetching stands:", err)
     } finally {
@@ -254,27 +265,16 @@ export default function BuildStandViewer({ area }: { area: string }) {
     fetchStands()
   }, [fetchStands])
 
-  useEffect(() => {
-    if (activeCategory && stands.length > 0) {
-      const match = stands.find(
-        (s) => s.stand_category === activeCategory && s.stand_type === activeType
-      )
-      setCurrentStand(match || null)
-      if (match) {
-        setIsCanvasLoading(true)
-        setAutoFitApplied(false)
-      }
-    }
-  }, [activeCategory, stands, activeType])
-
   const handleTypeChange = (type: StandType) => {
     setActiveType(type)
     setAutoFitApplied(false)
     setIsCanvasLoading(true)
   }
 
-  const handleCategoryChange = (category: string) => {
-    setActiveCategory(category)
+  const handleCategoryToggle = (category: string) => {
+    setActiveCategories((prev) =>
+      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
+    )
   }
 
   const handleModelLoad = useCallback(
@@ -315,7 +315,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
 
   return (
     <div className="relative w-full h-screen bg-black">
-      {isCanvasLoading && !showFallback && currentStand && <GlobalLoader />}
+      {isCanvasLoading && !showFallback && hasAnything && <GlobalLoader />}
       {showFallback && <WebGLErrorFallback onRetry={handleRetry} />}
 
       {/* Top bar: back + type tabs + all models */}
@@ -353,27 +353,30 @@ export default function BuildStandViewer({ area }: { area: string }) {
         </a>
       </div>
 
-      {/* Category buttons on the right */}
-      {categories.length > 0 && (
+      {/* Category buttons on the right (multi-select toggle, excluding BASE) */}
+      {addonCategories.length > 0 && (
         <div className="absolute right-4 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2">
-          {categories.map((category) => (
-            <button
-              key={category}
-              onClick={() => handleCategoryChange(category)}
-              className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-all border min-w-[120px] text-left ${
-                activeCategory === category
-                  ? "bg-white text-black border-white"
-                  : "bg-black/80 backdrop-blur-sm text-gray-300 border-gray-700 hover:border-white/40 hover:text-white"
-              }`}
-            >
-              {category}
-            </button>
-          ))}
+          {addonCategories.map((category) => {
+            const isActive = activeCategories.includes(category)
+            return (
+              <button
+                key={category}
+                onClick={() => handleCategoryToggle(category)}
+                className={`px-4 py-2.5 rounded-lg text-sm font-medium transition-all border min-w-[120px] text-left ${
+                  isActive
+                    ? "bg-white text-black border-white"
+                    : "bg-black/80 backdrop-blur-sm text-gray-300 border-gray-700 hover:border-white/40 hover:text-white"
+                }`}
+              >
+                {category}
+              </button>
+            )
+          })}
         </div>
       )}
 
       {/* Empty state */}
-      {!currentStand && !isLoading && <EmptyStandPlaceholder />}
+      {!hasAnything && !isLoading && <EmptyStandPlaceholder />}
 
       {/* Loading state */}
       {isLoading && (
@@ -382,8 +385,8 @@ export default function BuildStandViewer({ area }: { area: string }) {
         </div>
       )}
 
-      {/* 3D Canvas */}
-      {!showFallback && currentStand && (
+      {/* 3D Canvas — stays mounted, addons toggle via visibility */}
+      {!showFallback && hasAnything && (
         <div className="w-full h-full">
           <Canvas
             shadows={false}
@@ -400,17 +403,33 @@ export default function BuildStandViewer({ area }: { area: string }) {
           >
             <PerspectiveCamera makeDefault position={[15, 12, 15]} fov={45} />
             <Floor />
-            <Suspense fallback={<Loader />}>
+            <Suspense>
               <ambientLight intensity={0.8} castShadow={false} />
               <hemisphereLight args={[0xffffff, 0x888888, 1]} />
               <Environment files="/hdrs/venice_sunset_1k.hdr" background={false} />
-              <BuildModel
-                key={currentStand.id}
-                url={currentStand.model_file_path}
-                scale={modelScale}
-                position={modelPosition}
-                onLoad={handleModelLoad}
-              />
+              {/* Base stand — always visible */}
+              {baseStand && (
+                <BuildModel
+                  key={baseStand.id}
+                  url={baseStand.model_file_path}
+                  scale={modelScale}
+                  position={modelPosition}
+                  onLoad={handleModelLoad}
+                />
+              )}
+              {/* Addon layers — preloaded, toggled via visible prop */}
+              {stands
+                .filter((s) => s.stand_category.toUpperCase() !== BASE_CATEGORY)
+                .map((stand) => (
+                  <BuildModel
+                    key={stand.id}
+                    url={stand.model_file_path}
+                    scale={modelScale}
+                    position={modelPosition}
+                    onLoad={handleModelLoad}
+                    visible={activeCategories.includes(stand.stand_category)}
+                  />
+                ))}
               <AutoFitCamera fitTrigger={cameraFitTrigger} />
             </Suspense>
           </Canvas>
@@ -418,12 +437,16 @@ export default function BuildStandViewer({ area }: { area: string }) {
       )}
 
       {/* Stand info at bottom */}
-      {currentStand && (
+      {hasAnything && (
         <div className="absolute bottom-4 left-4 z-20 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg px-4 py-3">
-          <p className="text-white font-medium">{currentStand.name}</p>
-          <p className="text-gray-400 text-sm">
-            {currentStand.stand_type} · {currentStand.stand_category} · {currentStand.area}
+          <p className="text-white font-medium">
+            {activeType} · {area}
           </p>
+          {activeCategories.length > 0 && (
+            <p className="text-gray-400 text-sm">
+              {activeCategories.join(" + ")}
+            </p>
+          )}
         </div>
       )}
     </div>

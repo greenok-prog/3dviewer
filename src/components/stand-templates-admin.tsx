@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
-import { Loader2, Trash2, ArrowLeft } from "lucide-react"
+import { Loader2, Trash2, ArrowLeft, Plus } from "lucide-react"
 import Link from "next/link"
 import AddStandTemplateDialog from "./add-stand-template-dialog"
 import PinPrompt from "./pin-prompt"
@@ -16,6 +16,119 @@ interface StandTemplate {
   model_file_path: string
   thumbnail_path: string | null
   created_at: string
+}
+
+const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"]
+
+function GroupedStandTable({
+  stands,
+  categories,
+  onDelete,
+  onRefresh,
+}: {
+  stands: StandTemplate[]
+  categories: string[]
+  onDelete: (id: string) => void
+  onRefresh: () => void
+}) {
+  const grouped = useMemo(() => {
+    const areas = [...new Set(stands.map((s) => s.area))].sort()
+    return areas.map((area) => {
+      const areaStands = stands.filter((s) => s.area === area)
+      const types = STAND_TYPES.map((type) => ({
+        type,
+        items: areaStands.filter((s) => s.stand_type === type),
+      })).filter((g) => g.items.length > 0)
+      return { area, types }
+    })
+  }, [stands])
+
+  return (
+    <div className="space-y-10">
+      {grouped.map(({ area, types }) => (
+        <div key={area}>
+          <h2 className="text-2xl font-bold mb-4 px-1">{area}</h2>
+          <div className="space-y-4 pl-2">
+            {types.map(({ type, items }) => (
+              <div key={type} className="border border-gray-800 rounded-lg overflow-hidden">
+                <div className="flex items-center justify-between px-4 py-2 bg-white/5">
+                  <h3 className="font-semibold text-sm tracking-wide text-gray-300">{type}</h3>
+                  <AddStandTemplateDialog
+                    defaultArea={area}
+                    defaultType={type}
+                    existingCategories={categories}
+                    onSuccess={onRefresh}
+                    trigger={
+                      <Button size="sm" variant="ghost" className="h-7 text-xs">
+                        <Plus className="h-3 w-3 mr-1" />
+                        Add
+                      </Button>
+                    }
+                  />
+                </div>
+                <table className="w-full text-left">
+                  <tbody>
+                    {items.map((stand) => (
+                      <tr key={stand.id} className="border-t border-gray-800/50 hover:bg-white/5">
+                        <td className="py-2 px-4 w-20">
+                          {stand.thumbnail_path ? (
+                            <img
+                              src={stand.thumbnail_path}
+                              alt={stand.name}
+                              className="w-14 h-10 object-cover rounded"
+                            />
+                          ) : (
+                            <div className="w-14 h-10 bg-gray-800 rounded flex items-center justify-center text-xs text-gray-500">
+                              No img
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-2 px-4">
+                          <span className="px-2 py-1 bg-white/10 rounded text-sm">
+                            {stand.stand_category}
+                          </span>
+                        </td>
+                        <td className="py-2 px-4 w-16 text-right">
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="h-7 w-7 p-0"
+                            onClick={() => onDelete(stand.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+            {/* Add button for types not yet present */}
+            {STAND_TYPES.filter((t) => !types.some((g) => g.type === t)).map((type) => (
+              <div key={type} className="border border-dashed border-gray-800 rounded-lg">
+                <div className="flex items-center justify-between px-4 py-2">
+                  <h3 className="font-semibold text-sm tracking-wide text-gray-500">{type}</h3>
+                  <AddStandTemplateDialog
+                    defaultArea={area}
+                    defaultType={type}
+                    existingCategories={categories}
+                    onSuccess={onRefresh}
+                    trigger={
+                      <Button size="sm" variant="ghost" className="h-7 text-xs text-gray-500">
+                        <Plus className="h-3 w-3 mr-1" />
+                        Add
+                      </Button>
+                    }
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default function StandTemplatesAdmin() {
@@ -119,60 +232,7 @@ export default function StandTemplatesAdmin() {
           />
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead>
-              <tr className="border-b border-gray-800 text-gray-400 text-sm">
-                <th className="py-3 px-4">Thumbnail</th>
-                <th className="py-3 px-4">Name</th>
-                <th className="py-3 px-4">Type</th>
-                <th className="py-3 px-4">Category</th>
-                <th className="py-3 px-4">Area</th>
-                <th className="py-3 px-4">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stands.map((stand) => (
-                <tr key={stand.id} className="border-b border-gray-800/50 hover:bg-white/5">
-                  <td className="py-3 px-4">
-                    {stand.thumbnail_path ? (
-                      <img
-                        src={stand.thumbnail_path}
-                        alt={stand.name}
-                        className="w-16 h-12 object-cover rounded"
-                      />
-                    ) : (
-                      <div className="w-16 h-12 bg-gray-800 rounded flex items-center justify-center text-xs text-gray-500">
-                        No img
-                      </div>
-                    )}
-                  </td>
-                  <td className="py-3 px-4 font-medium">{stand.name}</td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-1 bg-white/10 rounded text-sm">
-                      {stand.stand_type}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4">
-                    <span className="px-2 py-1 bg-white/10 rounded text-sm">
-                      {stand.stand_category}
-                    </span>
-                  </td>
-                  <td className="py-3 px-4">{stand.area}</td>
-                  <td className="py-3 px-4">
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      onClick={() => handleDelete(stand.id)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <GroupedStandTable stands={stands} categories={categories} onDelete={handleDelete} onRefresh={fetchStands} />
       )}
     </div>
   )

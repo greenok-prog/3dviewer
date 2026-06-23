@@ -24,19 +24,24 @@ const STAND_AREAS = ["2x2", "3x2", "3x3", "4x3", "5x3", "6x3", "6x6"]
 interface AddStandTemplateDialogProps {
   onSuccess?: () => void
   existingCategories?: string[]
+  defaultArea?: string
+  defaultType?: string
+  trigger?: React.ReactNode
 }
 
 export default function AddStandTemplateDialog({
   onSuccess,
   existingCategories = [],
+  defaultArea,
+  defaultType,
+  trigger,
 }: AddStandTemplateDialogProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [formData, setFormData] = useState({
-    name: "",
-    stand_type: "",
+    stand_type: defaultType || "",
     stand_category: "",
-    area: "",
+    area: defaultArea || "",
     newCategory: "",
   })
 
@@ -66,7 +71,7 @@ export default function AddStandTemplateDialog({
     const category = (useNewCategory || existingCategories.length === 0)
       ? formData.newCategory
       : formData.stand_category
-    if (!formData.name || !formData.stand_type || !category || !formData.area || !modelFile) {
+    if (!formData.stand_type || !category || !formData.area || !modelFile) {
       setError("Please fill in all required fields")
       return
     }
@@ -74,7 +79,7 @@ export default function AddStandTemplateDialog({
     setIsUploading(true)
     try {
       const fd = new FormData()
-      fd.append("name", formData.name)
+      fd.append("name", category)
       fd.append("stand_type", formData.stand_type)
       fd.append("stand_category", category)
       fd.append("area", formData.area)
@@ -101,7 +106,7 @@ export default function AddStandTemplateDialog({
   }
 
   const resetForm = () => {
-    setFormData({ name: "", stand_type: "", stand_category: "", area: "", newCategory: "" })
+    setFormData({ stand_type: defaultType || "", stand_category: "", area: defaultArea || "", newCategory: "" })
     setModelFile(null)
     setThumbnailFile(null)
     setUseNewCategory(false)
@@ -111,10 +116,12 @@ export default function AddStandTemplateDialog({
   return (
     <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm() }}>
       <DialogTrigger asChild>
-        <Button>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Stand Template
-        </Button>
+        {trigger || (
+          <Button>
+            <Plus className="h-4 w-4 mr-2" />
+            Add Stand Template
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <form onSubmit={handleSubmit}>
@@ -131,17 +138,6 @@ export default function AddStandTemplateDialog({
                 {error}
               </div>
             )}
-
-            <div>
-              <Label htmlFor="name">Name *</Label>
-              <Input
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleInputChange}
-                placeholder="Stand name"
-              />
-            </div>
 
             <div>
               <Label>Stand Type *</Label>
