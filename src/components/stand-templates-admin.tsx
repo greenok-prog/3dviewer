@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
-import { Loader2, Trash2, ArrowLeft, Plus, X } from "lucide-react"
+import { Loader2, Trash2, ArrowLeft, Plus, X, Upload, Image } from "lucide-react"
 import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import AddStandTemplateDialog from "./add-stand-template-dialog"
@@ -26,6 +26,92 @@ interface StandTemplate {
 }
 
 const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"]
+
+function MediaManager({ area, standType }: { area: string; standType: string }) {
+  const [media, setMedia] = useState<{ id: string; url: string; media_type: string }[]>([])
+  const [open, setOpen] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const fetchMedia = () => {
+    fetch(`/api/stands/media?area=${area}&stand_type=${standType}`)
+      .then((r) => r.json())
+      .then((d) => setMedia(d.media || []))
+      .catch(console.error)
+  }
+
+  useEffect(() => {
+    if (open) fetchMedia()
+  }, [open, area, standType])
+
+  const [uploading, setUploading] = useState(false)
+
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (!files || files.length === 0) return
+    setUploading(true)
+    for (const file of Array.from(files)) {
+      const fd = new FormData()
+      fd.append("area", area)
+      fd.append("stand_type", standType)
+      fd.append("file", file)
+      await fetch("/api/stands/media", { method: "POST", body: fd })
+    }
+    fetchMedia()
+    setUploading(false)
+    if (fileRef.current) fileRef.current.value = ""
+  }
+
+  const handleDelete = async (id: string) => {
+    await fetch("/api/stands/media", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    })
+    fetchMedia()
+  }
+
+  if (!open) {
+    return (
+      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setOpen(true)}>
+        <Image className="h-3 w-3 mr-1" />
+        Media
+      </Button>
+    )
+  }
+
+  return (
+    <div className="border-t border-gray-800 px-4 py-3">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-xs font-medium text-gray-400">Media ({media.length})</span>
+        <Button size="sm" variant="ghost" className="h-6 text-xs" onClick={() => setOpen(false)}>
+          <X className="h-3 w-3" />
+        </Button>
+      </div>
+      <div className="flex gap-2 flex-wrap mb-2">
+        {media.map((m) => (
+          <div key={m.id} className="relative group w-16 h-12 rounded overflow-hidden bg-gray-800">
+            {m.media_type === "photo" ? (
+              <img src={m.url} className="w-full h-full object-cover" />
+            ) : (
+              <video src={m.url} className="w-full h-full object-cover" muted />
+            )}
+            <button
+              onClick={() => handleDelete(m.id)}
+              className="absolute top-0 right-0 bg-red-600 rounded-bl p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+            >
+              <X className="h-2.5 w-2.5 text-white" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleUpload} />
+      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => fileRef.current?.click()} disabled={uploading}>
+        {uploading ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Upload className="h-3 w-3 mr-1" />}
+        {uploading ? "Uploading..." : "Upload"}
+      </Button>
+    </div>
+  )
+}
 
 function GroupedStandTable({
   stands,
@@ -62,6 +148,8 @@ function GroupedStandTable({
               <div key={type} className="border border-gray-800 rounded-lg overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2 bg-white/5">
                   <h3 className="font-semibold text-sm tracking-wide text-gray-300">{type}</h3>
+                  <div className="flex gap-1">
+                  <MediaManager area={area} standType={type} />
                   <AddStandTemplateDialog
                     defaultArea={area}
                     defaultType={type}
@@ -75,6 +163,7 @@ function GroupedStandTable({
                       </Button>
                     }
                   />
+                  </div>
                 </div>
                 <table className="w-full text-left">
                   <tbody>

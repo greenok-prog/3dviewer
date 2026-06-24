@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Loader2, RefreshCw, ArrowLeft, PanelRightOpen, PanelRightClose } from "lucide-react"
 import Link from "next/link"
 import MouseHint from "./mouse-hint"
+import BuildStandGallery from "./build-stand-gallery"
 
 const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"] as const
 type StandType = (typeof STAND_TYPES)[number]
@@ -193,7 +194,7 @@ function SceneControls() {
       maxDistance={100}
       enablePan
       autoRotate={false}
-      target={[0, 2, 0]}
+      target={[0, 0, 0]}
     />
   )
 }
@@ -269,7 +270,6 @@ export default function BuildStandViewer({ area }: { area: string }) {
 
   const handleTypeChange = (type: StandType) => {
     setActiveType(type)
-    setAutoFitApplied(false)
     setIsCanvasLoading(true)
   }
 
@@ -291,7 +291,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           const targetSize = 5
           const newScale = Math.max(0.01, Math.min(targetSize / maxDim, 10))
           setModelScale(newScale)
-          setModelPosition([-center.x * newScale, 0, -center.z * newScale])
+          setModelPosition([0, 0, 0])
         }
         setAutoFitApplied(true)
       }
@@ -319,87 +319,120 @@ export default function BuildStandViewer({ area }: { area: string }) {
       {isCanvasLoading && !showFallback && hasAnything && <GlobalLoader />}
       {showFallback && <WebGLErrorFallback onRetry={handleRetry} />}
 
-      {/* Top bar: back + type tabs + all models */}
-      <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-4 py-3">
-        <Link
-          href="/build"
-          className="flex items-center gap-2 px-3 py-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white text-sm"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          {area}
-        </Link>
-
-        {/* Stand type tabs */}
-        <div className="flex gap-1 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg p-1">
-          {STAND_TYPES.map((type) => (
-            <button
-              key={type}
-              onClick={() => handleTypeChange(type)}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                activeType === type
-                  ? "bg-white text-black"
-                  : "text-gray-300 hover:text-white hover:bg-white/10"
-              }`}
+      {/* Top bar */}
+      <div className="absolute top-0 left-0 right-0 z-20 px-3 py-2 md:px-4 md:py-3">
+        {/* Row 1: back + all models */}
+        <div className="flex items-center justify-between mb-2 md:mb-0 md:absolute md:top-3 md:left-4 md:right-4">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/build"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white text-xs md:text-sm"
             >
-              {type}
-            </button>
-          ))}
+              <ArrowLeft className="h-3.5 w-3.5 md:h-4 md:w-4" />
+              {area}
+            </Link>
+            <BuildStandGallery area={area} standType={activeType} />
+          </div>
+          <a
+            href="/models"
+            className="px-2.5 py-1.5 md:px-3 md:py-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white text-xs md:text-sm md:block hidden"
+          >
+            All models
+          </a>
         </div>
-
-        <a
-          href="/models"
-          className="px-3 py-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white text-sm"
-        >
-          All models
-        </a>
+        {/* Row 2 (mobile) / Center (desktop): type tabs */}
+        <div className="flex justify-center md:mt-0">
+          <div className="flex gap-0.5 md:gap-1 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg p-0.5 md:p-1">
+            {STAND_TYPES.map((type) => (
+              <button
+                key={type}
+                onClick={() => handleTypeChange(type)}
+                className={`px-2.5 py-1.5 md:px-4 md:py-2 rounded-md text-xs md:text-sm font-medium transition-colors ${
+                  activeType === type
+                    ? "bg-white text-black"
+                    : "text-gray-300 hover:text-white hover:bg-white/10"
+                }`}
+              >
+                {type}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Sidebar toggle button */}
       {addonCategories.length > 0 && !sidebarOpen && (
         <button
           onClick={() => setSidebarOpen(true)}
-          className="absolute right-4 top-1/2 -translate-y-1/2 z-20 p-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white"
+          className="absolute right-3 bottom-3 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:right-4 z-20 p-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white"
         >
           <PanelRightOpen className="h-5 w-5" />
         </button>
       )}
 
-      {/* Category sidebar */}
+      {/* Category sidebar — desktop: right panel */}
       {addonCategories.length > 0 && (
-        <div
-          className={`absolute right-0 top-0 bottom-0 z-20 flex flex-col bg-black/90 backdrop-blur-sm border-l border-gray-800 transition-transform duration-300 ${
-            sidebarOpen ? "translate-x-0" : "translate-x-full"
-          }`}
-          style={{ width: 200 }}
-        >
-          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
-            <span className="text-sm font-semibold text-gray-300">Options</span>
-            <button
-              onClick={() => setSidebarOpen(false)}
-              className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
-            >
-              <PanelRightClose className="h-4 w-4" />
-            </button>
+        <>
+          {/* Desktop sidebar */}
+          <div
+            className={`hidden md:flex absolute right-0 top-0 bottom-0 z-20 flex-col bg-black/90 backdrop-blur-sm border-l border-gray-800 transition-transform duration-300 w-[200px] ${
+              sidebarOpen ? "translate-x-0" : "translate-x-full"
+            }`}
+          >
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
+              <span className="text-sm font-semibold text-gray-300">Options</span>
+              <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white">
+                <PanelRightClose className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-col gap-1 p-3 overflow-y-auto flex-1">
+              {addonCategories.map((category) => {
+                const isActive = activeCategories.includes(category)
+                return (
+                  <button
+                    key={category}
+                    onClick={() => handleCategoryToggle(category)}
+                    className={`px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left ${
+                      isActive ? "bg-white text-black" : "text-gray-400 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    {category}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          <div className="flex flex-col gap-1 p-3 overflow-y-auto flex-1">
-            {addonCategories.map((category) => {
-              const isActive = activeCategories.includes(category)
-              return (
-                <button
-                  key={category}
-                  onClick={() => handleCategoryToggle(category)}
-                  className={`px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left ${
-                    isActive
-                      ? "bg-white text-black"
-                      : "text-gray-400 hover:text-white hover:bg-white/10"
-                  }`}
-                >
-                  {category}
-                </button>
-              )
-            })}
+
+          {/* Mobile bottom sheet */}
+          <div
+            className={`md:hidden absolute left-0 right-0 bottom-0 z-20 bg-black/90 backdrop-blur-sm border-t border-gray-800 transition-transform duration-300 ${
+              sidebarOpen ? "translate-y-0" : "translate-y-full"
+            }`}
+          >
+            <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800">
+              <span className="text-xs font-semibold text-gray-300">Options</span>
+              <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white">
+                <PanelRightClose className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex gap-1 p-2 overflow-x-auto">
+              {addonCategories.map((category) => {
+                const isActive = activeCategories.includes(category)
+                return (
+                  <button
+                    key={category}
+                    onClick={() => handleCategoryToggle(category)}
+                    className={`px-3 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
+                      isActive ? "bg-white text-black" : "text-gray-400 hover:text-white hover:bg-white/10"
+                    }`}
+                  >
+                    {category}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Empty state */}
@@ -428,7 +461,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
               canvasRef.current = gl.domElement
             }}
           >
-            <PerspectiveCamera makeDefault position={[-25, 18, 25]} fov={45} />
+            <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
             <Floor />
             <Suspense>
               <ambientLight intensity={0.8} castShadow={false} />
@@ -467,14 +500,14 @@ export default function BuildStandViewer({ area }: { area: string }) {
         </div>
       )}
 
-      {/* Stand info at bottom */}
+      {/* Stand info at bottom — hide on mobile when sidebar open */}
       {hasAnything && (
-        <div className="absolute bottom-4 left-4 z-20 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg px-4 py-3">
-          <p className="text-white font-medium">
+        <div className={`absolute bottom-4 left-4 z-10 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg px-3 py-2 md:px-4 md:py-3 ${sidebarOpen ? "hidden md:block" : ""}`}>
+          <p className="text-white font-medium text-xs md:text-base">
             {activeType} · {area}
           </p>
           {activeCategories.length > 0 && (
-            <p className="text-gray-400 text-sm">
+            <p className="text-gray-400 text-xs md:text-sm">
               {activeCategories.join(" + ")}
             </p>
           )}

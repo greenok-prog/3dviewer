@@ -76,4 +76,14 @@
     sqm  Int    // square meters (9, 12, etc.)
   }
 
+  model StandMedia {
+    id         String   @id @default(cuid())
+    area       String   // 3x3, 5x3
+    stand_type String   // CORNER, INLINE, PENINSULA
+    url        String
+    media_type String   // photo, video
+    order      Int      @default(0)
+    created_at DateTime @default(now())
+  }
+
 
