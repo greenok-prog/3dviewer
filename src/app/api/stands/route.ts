@@ -20,7 +20,7 @@ async function saveFile(file: File, subdir: string, filename?: string): Promise<
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url)
-  const area = searchParams.get("area")
+  const area = searchParams.get("area")?.replace(/[хХ]/g, "x")
   const standType = searchParams.get("stand_type")
   const category = searchParams.get("category")
 
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
     const name = formData.get("name") as string
     const standType = formData.get("stand_type") as string
     const standCategory = formData.get("stand_category") as string
-    const area = formData.get("area") as string
+    const area = (formData.get("area") as string)?.replace(/[хХ]/g, "x")
     const modelFile = formData.get("model") as File | null
     const thumbnailFile = formData.get("thumbnail") as File | null
 

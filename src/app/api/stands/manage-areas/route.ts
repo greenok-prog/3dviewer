@@ -15,10 +15,12 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const { size, sqm } = await request.json()
-    if (!size || !sqm) {
+    const { size: rawSize, sqm } = await request.json()
+    if (!rawSize || !sqm) {
       return NextResponse.json({ error: "size and sqm are required" }, { status: 400 })
     }
+
+    const size = rawSize.replace(/[хХ]/g, "x")
 
     const area = await prisma.standArea.create({
       data: { size, sqm: Number(sqm) },

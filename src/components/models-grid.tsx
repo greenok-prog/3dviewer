@@ -175,56 +175,52 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:px-0 px-2 ">
         {filteredModels.length ? (
           filteredModels.map((model) => (
-            <Link key={model.id} href={`/models/${model.id}`} className="block">
-              <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale] cursor-pointer">
-                <div className="aspect-video bg-black-800 flex items-center justify-center h-[329px] relative">
-                  <img
-                    src={model.thumbnailUrl || "/placeholder.svg"}
-                    alt={model.name}
-                    className="w-full h-full object-contain bg-black-800"
-                  />
-                </div>
-                <CardHeader className="pb-2 ">
-                  <div className="flex justify-between items-center h-10">
-                    <CardTitle className="text-lg truncate">
-                      {model.name}
-                    </CardTitle>
-
-                    {model?.area && (
-                      <span className="bg-zinc-800 backdrop-blur-sm px-3 py-2 rounded-xl font-bold">
-                        {model?.area} m²
-                      </span>
-                    )}
+            <div key={model.id}>
+              <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale]">
+                <Link href={`/models/${model.id}`} className="cursor-pointer">
+                  <div className="aspect-video bg-black-800 flex items-center justify-center h-[329px] relative">
+                    <img
+                      src={model.thumbnailUrl || "/placeholder.svg"}
+                      alt={model.name}
+                      className="w-full h-full object-contain bg-black-800"
+                    />
                   </div>
-                </CardHeader>
-                <CardContent className="pb-2">
-                  <p className="text-sm text-gray-400 line-clamp-2">
-                    {model.description || "Нет описания"}
-                  </p>
-                </CardContent>
+                  <CardHeader className="pb-2 ">
+                    <div className="flex justify-between items-center h-10">
+                      <CardTitle className="text-lg truncate">
+                        {model.name}
+                      </CardTitle>
+
+                      {model?.area && (
+                        <span className="bg-zinc-800 backdrop-blur-sm px-3 py-2 rounded-xl font-bold">
+                          {model?.area} m²
+                        </span>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pb-2">
+                    <p className="text-sm text-gray-400 line-clamp-2">
+                      {model.description || "Нет описания"}
+                    </p>
+                  </CardContent>
+                </Link>
                 {authorized && (
                   <CardFooter className="pt-2 mt-auto">
                     <div className="flex gap-2 items-center md:flex-row flex-col w-full">
                       <Button
                         size="sm"
                         className="flex w-full md:w-auto"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          handleDelete(model.id);
-                        }}
+                        onClick={() => handleDelete(model.id)}
                       >
                         <Trash2 className="h-4 w-4 mr-1" />
                         Удалить
                       </Button>
-                      <div onClick={(e) => { e.stopPropagation(); e.preventDefault(); }}>
-                        <EditStandDialog standId={model.id} />
-                      </div>
+                      <EditStandDialog standId={model.id} />
                     </div>
                   </CardFooter>
                 )}
               </Card>
-            </Link>
+            </div>
           ))
         ) : (
           <div className="flex  w-full">
