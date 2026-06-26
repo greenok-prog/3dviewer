@@ -21,8 +21,7 @@ export default function BuildPage() {
         </div>
 
         <div className="text-center mb-12">
-          <h2 className="text-xl text-gray-400 mb-2">Select the area of your stand</h2>
-          <p className="text-gray-500">Choose the size that fits your exhibition space</p>
+          <h2 className="text-xl text-gray-400">Select Your Stand Size, Position, Furniture & Equipment</h2>
         </div>
 
         <AreaSelector />

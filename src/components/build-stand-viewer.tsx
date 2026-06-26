@@ -1,7 +1,16 @@
-"use client"
+"use client";
 
-import { Suspense, useRef, useEffect, useMemo, useState, useCallback, Component, type ReactNode } from "react"
-import { Canvas, useThree } from "@react-three/fiber"
+import {
+  Suspense,
+  useRef,
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+  Component,
+  type ReactNode,
+} from "react";
+import { Canvas, useThree } from "@react-three/fiber";
 import {
   OrbitControls,
   useGLTF,
@@ -9,25 +18,31 @@ import {
   useProgress,
   PerspectiveCamera,
   Environment,
-} from "@react-three/drei"
-import * as THREE from "three"
-import { Button } from "@/components/ui/button"
-import { Loader2, RefreshCw, ArrowLeft, PanelRightOpen, PanelRightClose } from "lucide-react"
-import Link from "next/link"
-import MouseHint from "./mouse-hint"
-import BuildStandGallery from "./build-stand-gallery"
+} from "@react-three/drei";
+import * as THREE from "three";
+import { Button } from "@/components/ui/button";
+import {
+  Loader2,
+  RefreshCw,
+  ArrowLeft,
+  PanelRightOpen,
+  PanelRightClose,
+} from "lucide-react";
+import Link from "next/link";
+import MouseHint from "./mouse-hint";
+import BuildStandGallery from "./build-stand-gallery";
 
-const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"] as const
-type StandType = (typeof STAND_TYPES)[number]
+const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"] as const;
+type StandType = (typeof STAND_TYPES)[number];
 
 interface StandTemplate {
-  id: string
-  name: string
-  stand_type: string
-  stand_category: string
-  area: string
-  model_file_path: string
-  thumbnail_path: string | null
+  id: string;
+  name: string;
+  stand_type: string;
+  stand_category: string;
+  area: string;
+  model_file_path: string;
+  thumbnail_path: string | null;
 }
 
 function GlobalLoader() {
@@ -39,16 +54,19 @@ function GlobalLoader() {
         <p className="text-lg font-medium">Loading model...</p>
       </div>
     </div>
-  )
+  );
 }
 
 function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-black z-50">
       <div className="max-w-md p-6 bg-red-900/80 border border-red-700 text-white rounded-lg text-center">
-        <h3 className="text-lg font-medium text-red-200 mb-2">3D Rendering Error</h3>
+        <h3 className="text-lg font-medium text-red-200 mb-2">
+          3D Rendering Error
+        </h3>
         <p className="text-red-100 mb-4">
-          WebGL context lost. This may be caused by browser limitations or GPU issues.
+          WebGL context lost. This may be caused by browser limitations or GPU
+          issues.
         </p>
         <Button variant="outline" className="w-full" onClick={onRetry}>
           <RefreshCw className="h-4 w-4 mr-2" />
@@ -56,29 +74,36 @@ function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
         </Button>
       </div>
     </div>
-  )
+  );
 }
 
 function Floor() {
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow={false}>
+    <mesh
+      rotation={[-Math.PI / 2, 0, 0]}
+      position={[0, 0.001, 0]}
+      receiveShadow={false}
+    >
       <planeGeometry args={[100, 100]} />
       <meshBasicMaterial color="#2a2a2a" />
     </mesh>
-  )
+  );
 }
 
-class ModelErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+class ModelErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
   constructor(props: { children: ReactNode }) {
-    super(props)
-    this.state = { hasError: false }
+    super(props);
+    this.state = { hasError: false };
   }
   static getDerivedStateFromError() {
-    return { hasError: true }
+    return { hasError: true };
   }
   render() {
-    if (this.state.hasError) return null
-    return this.props.children
+    if (this.state.hasError) return null;
+    return this.props.children;
   }
 }
 
@@ -89,31 +114,36 @@ function BuildModel({
   visible = true,
   onLoad,
 }: {
-  url: string
-  scale?: number
-  position?: [number, number, number]
-  visible?: boolean
-  onLoad?: (scene: THREE.Group) => void
+  url: string;
+  scale?: number;
+  position?: [number, number, number];
+  visible?: boolean;
+  onLoad?: (scene: THREE.Group) => void;
 }) {
-  const { scene } = useGLTF(url, undefined)
-  const modelRef = useRef<THREE.Group>(null)
+  const { scene } = useGLTF(url, undefined);
+  const modelRef = useRef<THREE.Group>(null);
 
-  const clonedScene = useMemo(() => scene.clone(), [scene])
+  const clonedScene = useMemo(() => scene.clone(), [scene]);
 
   useEffect(() => {
-    if (!onLoad || !clonedScene) return
+    if (!onLoad || !clonedScene) return;
 
     clonedScene.traverse((node) => {
       if (node instanceof THREE.Mesh && node.material) {
-        node.visible = true
-        node.castShadow = true
-        node.receiveShadow = true
+        node.visible = true;
+        node.castShadow = true;
+        node.receiveShadow = true;
 
-        const materials = Array.isArray(node.material) ? node.material : [node.material]
+        const materials = Array.isArray(node.material)
+          ? node.material
+          : [node.material];
         materials.forEach((mat) => {
-          const name = mat.name?.toLowerCase() || ""
-          const isGlass = name.includes("glass") || name.includes("стекло")
-          const isChrome = name.includes("chrome") || name.includes("metal") || name.includes("хром")
+          const name = mat.name?.toLowerCase() || "";
+          const isGlass = name.includes("glass") || name.includes("стекло");
+          const isChrome =
+            name.includes("chrome") ||
+            name.includes("metal") ||
+            name.includes("хром");
 
           if (isChrome) {
             node.material = new THREE.MeshPhysicalMaterial({
@@ -124,7 +154,7 @@ function BuildModel({
               reflectivity: 1,
               clearcoat: 1,
               clearcoatRoughness: 0,
-            })
+            });
           } else if (isGlass) {
             node.material = new THREE.MeshPhysicalMaterial({
               color: new THREE.Color(0xffffff),
@@ -138,27 +168,35 @@ function BuildModel({
               side: THREE.DoubleSide,
               depthWrite: false,
               envMapIntensity: 0,
-            })
+            });
           } else {
-            mat.transparent = false
-            mat.opacity = 1
-            mat.roughness = 0.5
-            mat.metalness = 0.0
-            mat.flatShading = false
-            mat.needsUpdate = true
+            mat.transparent = false;
+            mat.opacity = 1;
+            mat.roughness = 0.5;
+            mat.metalness = 0.0;
+            mat.flatShading = false;
+            mat.needsUpdate = true;
           }
-        })
+        });
       }
-    })
+    });
 
-    setTimeout(() => onLoad(clonedScene), 0)
-  }, [onLoad, clonedScene])
+    setTimeout(() => onLoad(clonedScene), 0);
+  }, [onLoad, clonedScene]);
 
-  return <primitive ref={modelRef} object={clonedScene} scale={scale} position={position} visible={visible} />
+  return (
+    <primitive
+      ref={modelRef}
+      object={clonedScene}
+      scale={scale}
+      position={position}
+      visible={visible}
+    />
+  );
 }
 
 function Loader() {
-  const { progress, errors } = useProgress()
+  const { progress, errors } = useProgress();
 
   if (errors.length > 0) {
     return (
@@ -167,14 +205,17 @@ function Loader() {
           <p className="text-red-200 font-medium">Error loading model</p>
         </div>
       </Html>
-    )
+    );
   }
 
   return (
     <Html center>
       <div className="flex flex-col items-center justify-center p-6 bg-black/80 backdrop-blur-sm rounded-lg shadow-lg text-white">
         <div className="w-40 h-3 bg-gray-700 rounded-full overflow-hidden mb-3">
-          <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+          <div
+            className="h-full bg-primary"
+            style={{ width: `${progress}%` }}
+          />
         </div>
         <div className="flex items-center gap-2">
           <Loader2 className="h-4 w-4 animate-spin" />
@@ -182,7 +223,7 @@ function Loader() {
         </div>
       </div>
     </Html>
-  )
+  );
 }
 
 function SceneControls() {
@@ -196,7 +237,7 @@ function SceneControls() {
       autoRotate={false}
       target={[0, 0, 0]}
     />
-  )
+  );
 }
 
 function EmptyStandPlaceholder() {
@@ -207,112 +248,122 @@ function EmptyStandPlaceholder() {
         <p className="text-sm">Select a different type or category</p>
       </div>
     </div>
-  )
+  );
 }
 
-const BASE_CATEGORY = "BASE"
+const BASE_CATEGORY = "BASE";
 
 export default function BuildStandViewer({ area }: { area: string }) {
-  const [activeType, setActiveType] = useState<StandType>("CORNER")
-  const [categories, setCategories] = useState<string[]>([])
-  const [activeCategories, setActiveCategories] = useState<string[]>([])
-  const [stands, setStands] = useState<StandTemplate[]>([])
-  const [isLoading, setIsLoading] = useState(true)
-  const [isCanvasLoading, setIsCanvasLoading] = useState(true)
-  const [webGLContextLost, setWebGLContextLost] = useState(false)
-  const [modelScale, setModelScale] = useState(1)
-  const [modelPosition, setModelPosition] = useState<[number, number, number]>([0, 0, 0])
-  const [autoFitApplied, setAutoFitApplied] = useState(false)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [activeType, setActiveType] = useState<StandType>("CORNER");
+  const [categories, setCategories] = useState<string[]>([]);
+  const [activeCategories, setActiveCategories] = useState<string[]>([]);
+  const [stands, setStands] = useState<StandTemplate[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isCanvasLoading, setIsCanvasLoading] = useState(true);
+  const [webGLContextLost, setWebGLContextLost] = useState(false);
+  const [modelScale, setModelScale] = useState(1);
+  const [modelPosition, setModelPosition] = useState<[number, number, number]>([
+    0, 0, 0,
+  ]);
+  const [autoFitApplied, setAutoFitApplied] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const baseStand = useMemo(
     () => stands.find((s) => s.stand_category.toUpperCase() === BASE_CATEGORY),
     [stands]
-  )
+  );
 
   const addonCategories = useMemo(
     () => categories.filter((c) => c.toUpperCase() !== BASE_CATEGORY),
     [categories]
-  )
+  );
 
   const addonStands = useMemo(
-    () => stands.filter(
-      (s) => s.stand_category.toUpperCase() !== BASE_CATEGORY && activeCategories.includes(s.stand_category)
-    ),
+    () =>
+      stands.filter(
+        (s) =>
+          s.stand_category.toUpperCase() !== BASE_CATEGORY &&
+          activeCategories.includes(s.stand_category)
+      ),
     [stands, activeCategories]
-  )
+  );
 
-  const hasAnything = stands.length > 0
+  const hasAnything = stands.length > 0;
 
   const fetchStands = useCallback(async () => {
     try {
-      setIsLoading(true)
-      const params = new URLSearchParams({ area, stand_type: activeType })
-      const res = await fetch(`/api/stands?${params}`)
-      const data = await res.json()
-      const fetchedStands: StandTemplate[] = data.stands || []
-      setStands(fetchedStands)
+      setIsLoading(true);
+      const params = new URLSearchParams({ area, stand_type: activeType });
+      const res = await fetch(`/api/stands?${params}`);
+      const data = await res.json();
+      const fetchedStands: StandTemplate[] = data.stands || [];
+      setStands(fetchedStands);
 
-      const uniqueCategories = [...new Set(fetchedStands.map((s) => s.stand_category))]
-      setCategories(uniqueCategories)
-      setActiveCategories([])
+      const uniqueCategories = [
+        ...new Set(fetchedStands.map((s) => s.stand_category)),
+      ];
+      setCategories(uniqueCategories);
+      setActiveCategories([]);
     } catch (err) {
-      console.error("Error fetching stands:", err)
+      console.error("Error fetching stands:", err);
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }, [area, activeType])
+  }, [area, activeType]);
 
   useEffect(() => {
-    fetchStands()
-  }, [fetchStands])
+    fetchStands();
+  }, [fetchStands]);
 
   const handleTypeChange = (type: StandType) => {
-    setActiveType(type)
-    setIsCanvasLoading(true)
-  }
+    setActiveType(type);
+    setIsCanvasLoading(true);
+  };
 
   const handleCategoryToggle = (category: string) => {
     setActiveCategories((prev) =>
-      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
-    )
-  }
+      prev.includes(category)
+        ? prev.filter((c) => c !== category)
+        : [...prev, category]
+    );
+  };
 
   const handleModelLoad = useCallback(
     (scene: THREE.Group) => {
-      setIsCanvasLoading(false)
+      setIsCanvasLoading(false);
       if (!autoFitApplied) {
-        const box = new THREE.Box3().setFromObject(scene)
-        const size = box.getSize(new THREE.Vector3())
-        const center = box.getCenter(new THREE.Vector3())
-        const maxDim = Math.max(size.x, size.y, size.z)
+        const box = new THREE.Box3().setFromObject(scene);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z);
         if (maxDim > 0.1) {
-          const targetSize = 5
-          const newScale = Math.max(0.01, Math.min(targetSize / maxDim, 10))
-          setModelScale(newScale)
-          setModelPosition([0, 0, 0])
+          const targetSize = 5;
+          const newScale = Math.max(0.01, Math.min(targetSize / maxDim, 10));
+          setModelScale(newScale);
+          setModelPosition([0, 0, 0]);
         }
-        setAutoFitApplied(true)
+        setAutoFitApplied(true);
       }
     },
     [autoFitApplied]
-  )
+  );
 
   useEffect(() => {
-    const handleContextLost = () => setWebGLContextLost(true)
-    window.addEventListener("webglcontextlost", handleContextLost, false)
-    return () => window.removeEventListener("webglcontextlost", handleContextLost)
-  }, [])
+    const handleContextLost = () => setWebGLContextLost(true);
+    window.addEventListener("webglcontextlost", handleContextLost, false);
+    return () =>
+      window.removeEventListener("webglcontextlost", handleContextLost);
+  }, []);
 
   const handleRetry = () => {
-    setWebGLContextLost(false)
-    setIsCanvasLoading(true)
-    setAutoFitApplied(false)
-    window.location.reload()
-  }
+    setWebGLContextLost(false);
+    setIsCanvasLoading(true);
+    setAutoFitApplied(false);
+    window.location.reload();
+  };
 
-  const showFallback = webGLContextLost
+  const showFallback = webGLContextLost;
 
   return (
     <div className="relative w-full h-screen bg-black overflow-hidden">
@@ -380,25 +431,32 @@ export default function BuildStandViewer({ area }: { area: string }) {
             }`}
           >
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
-              <span className="text-sm font-semibold text-gray-300">Options</span>
-              <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white">
+              <span className="text-sm font-semibold text-gray-300">
+                Options
+              </span>
+              <button
+                onClick={() => setSidebarOpen(false)}
+                className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
+              >
                 <PanelRightClose className="h-4 w-4" />
               </button>
             </div>
             <div className="flex flex-col gap-1 p-3 overflow-y-auto flex-1">
               {addonCategories.map((category) => {
-                const isActive = activeCategories.includes(category)
+                const isActive = activeCategories.includes(category);
                 return (
                   <button
                     key={category}
                     onClick={() => handleCategoryToggle(category)}
                     className={`px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left ${
-                      isActive ? "bg-white text-black" : "text-gray-400 hover:text-white hover:bg-white/10"
+                      isActive
+                        ? "bg-white text-black"
+                        : "text-gray-400 hover:text-white hover:bg-white/10"
                     }`}
                   >
                     {category}
                   </button>
-                )
+                );
               })}
             </div>
           </div>
@@ -410,25 +468,32 @@ export default function BuildStandViewer({ area }: { area: string }) {
             }`}
           >
             <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800">
-              <span className="text-xs font-semibold text-gray-300">Options</span>
-              <button onClick={() => setSidebarOpen(false)} className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white">
+              <span className="text-xs font-semibold text-gray-300">
+                Options
+              </span>
+              <button
+                onClick={() => setSidebarOpen(false)}
+                className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
+              >
                 <PanelRightClose className="h-4 w-4" />
               </button>
             </div>
             <div className="flex gap-1 p-2 overflow-x-auto">
               {addonCategories.map((category) => {
-                const isActive = activeCategories.includes(category)
+                const isActive = activeCategories.includes(category);
                 return (
                   <button
                     key={category}
                     onClick={() => handleCategoryToggle(category)}
                     className={`px-3 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
-                      isActive ? "bg-white text-black" : "text-gray-400 hover:text-white hover:bg-white/10"
+                      isActive
+                        ? "bg-white text-black"
+                        : "text-gray-400 hover:text-white hover:bg-white/10"
                     }`}
                   >
                     {category}
                   </button>
-                )
+                );
               })}
             </div>
           </div>
@@ -455,18 +520,21 @@ export default function BuildStandViewer({ area }: { area: string }) {
               toneMapping: THREE.ACESFilmicToneMapping,
             }}
             onCreated={({ gl }) => {
-              gl.outputColorSpace = THREE.SRGBColorSpace
-              gl.toneMapping = THREE.ACESFilmicToneMapping
-              gl.toneMappingExposure = 1.0
-              canvasRef.current = gl.domElement
+              gl.outputColorSpace = THREE.SRGBColorSpace;
+              gl.toneMapping = THREE.ACESFilmicToneMapping;
+              gl.toneMappingExposure = 1.0;
+              canvasRef.current = gl.domElement;
             }}
           >
-            <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
+            <PerspectiveCamera makeDefault position={[-5, 5, 10]} fov={30} />
             <Floor />
             <Suspense>
               <ambientLight intensity={0.8} castShadow={false} />
               <hemisphereLight args={[0xffffff, 0x888888, 1]} />
-              <Environment files="/hdrs/venice_sunset_1k.hdr" background={false} />
+              <Environment
+                files="/hdrs/venice_sunset_1k.hdr"
+                background={false}
+              />
               {/* Base stand — always visible */}
               {baseStand && (
                 <ModelErrorBoundary key={`eb-${baseStand.id}`}>
@@ -502,7 +570,11 @@ export default function BuildStandViewer({ area }: { area: string }) {
 
       {/* Stand info at bottom — hide on mobile when sidebar open */}
       {hasAnything && (
-        <div className={`absolute bottom-4 left-4 z-10 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg px-3 py-2 md:px-4 md:py-3 ${sidebarOpen ? "hidden md:block" : ""}`}>
+        <div
+          className={`absolute bottom-4 left-4 z-10 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg px-3 py-2 md:px-4 md:py-3 ${
+            sidebarOpen ? "hidden md:block" : ""
+          }`}
+        >
           <p className="text-white font-medium text-xs md:text-base">
             {activeType} · {area}
           </p>
@@ -514,5 +586,5 @@ export default function BuildStandViewer({ area }: { area: string }) {
         </div>
       )}
     </div>
-  )
+  );
 }
