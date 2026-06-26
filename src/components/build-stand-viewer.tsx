@@ -526,7 +526,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
               canvasRef.current = gl.domElement;
             }}
           >
-            <PerspectiveCamera makeDefault position={[-5, 5, 10]} fov={30} />
+            <PerspectiveCamera makeDefault position={[-5, 5, 10]} fov={35} />
             <Floor />
             <Suspense>
               <ambientLight intensity={0.8} castShadow={false} />
