@@ -235,7 +235,7 @@ function SceneControls() {
       maxDistance={100}
       enablePan
       autoRotate={false}
-      target={[0, 0, 0]}
+      target={[0, 1, 0]}
     />
   );
 }
@@ -266,6 +266,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
     0, 0, 0,
   ]);
   const [autoFitApplied, setAutoFitApplied] = useState(false);
+  const [cameraReady, setCameraReady] = useState<
+    [number, number, number] | null
+  >(null);
+  const [cameraVersion, setCameraVersion] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -342,6 +346,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
           const newScale = Math.max(0.01, Math.min(targetSize / maxDim, 10));
           setModelScale(newScale);
           setModelPosition([0, 0, 0]);
+          const scaledMax = maxDim * newScale;
+          const d = Math.max(scaledMax * 2.2, 8);
+          setCameraReady([-d * 0.3, d * 0.7, d]);
+          setCameraVersion((v) => v + 1);
         }
         setAutoFitApplied(true);
       }
@@ -463,9 +471,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
 
           {/* Mobile bottom sheet */}
           <div
-            className={`md:hidden absolute left-0 right-0 bottom-0 z-20 bg-black/90 backdrop-blur-sm border-t border-gray-800 transition-transform duration-300 ${
+            className={`md:hidden fixed left-0 right-0 bottom-0 z-30 bg-black/95 backdrop-blur-sm border-t border-gray-800 transition-transform duration-300 ${
               sidebarOpen ? "translate-y-0" : "translate-y-full"
             }`}
+            style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
           >
             <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800">
               <span className="text-xs font-semibold text-gray-300">
@@ -526,7 +535,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
               canvasRef.current = gl.domElement;
             }}
           >
-            <PerspectiveCamera makeDefault position={[-5, 5, 10]} fov={35} />
+            <PerspectiveCamera makeDefault position={[-3, 9, 12]} fov={30} />
             <Floor />
             <Suspense>
               <ambientLight intensity={0.8} castShadow={false} />

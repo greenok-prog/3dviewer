@@ -792,7 +792,7 @@ export default function AdjustableModelViewer({
             {/* Компонент для установки черного фона */}
             {/* <BlackBackground /> */}
 
-            <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={45} />
+            <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={30} />
 
             <Floor />
 

@@ -177,12 +177,12 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
           filteredModels.map((model) => (
             <div key={model.id}>
               <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale]">
-                <Link href={`/models/${model.id}`} className="cursor-pointer">
-                  <div className="aspect-video bg-black-800 flex items-center justify-center h-[329px] relative">
+                <Link href={`/models/${model.id}`} className="block cursor-pointer">
+                  <div className="aspect-video bg-black flex items-center justify-center h-[329px] overflow-hidden">
                     <img
                       src={model.thumbnailUrl || "/placeholder.svg"}
                       alt={model.name}
-                      className="w-full h-full object-contain bg-black-800"
+                      className="w-full h-full object-cover"
                     />
                   </div>
                   <CardHeader className="pb-2 ">
