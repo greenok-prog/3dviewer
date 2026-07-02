@@ -178,11 +178,11 @@ export default function ModelsGrid({ initialModels = [] }: ModelsGridProps) {
             <div key={model.id}>
               <Card className="bg-black/80 backdrop-blur-sm border-gray-700 text-white overflow-hidden flex flex-col min-h-[400px] hover:scale-105 transition-[opacity,scale]">
                 <Link href={`/models/${model.id}`} className="block cursor-pointer">
-                  <div className="aspect-video bg-black flex items-center justify-center h-[329px] overflow-hidden">
+                  <div className="w-full bg-black flex items-center justify-center h-[329px]">
                     <img
                       src={model.thumbnailUrl || "/placeholder.svg"}
                       alt={model.name}
-                      className="w-full h-full object-cover"
+                      className="w-full h-full object-contain"
                     />
                   </div>
                   <CardHeader className="pb-2 ">
