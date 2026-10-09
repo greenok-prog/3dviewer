@@ -31,6 +31,10 @@ import {
 import Link from "next/link";
 import MouseHint from "./mouse-hint";
 import BuildStandGallery from "./build-stand-gallery";
+import SceneLighting from "./three/scene-lighting";
+import StudioFloor from "./three/studio-floor";
+import BloomEffect from "./three/bloom-effect";
+import { enhanceModelMaterials } from "@/lib/three/enhance-model-materials";
 
 const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"] as const;
 type StandType = (typeof STAND_TYPES)[number];
@@ -77,19 +81,6 @@ function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-function Floor() {
-  return (
-    <mesh
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, 0.001, 0]}
-      receiveShadow={false}
-    >
-      <planeGeometry args={[100, 100]} />
-      <meshBasicMaterial color="#2a2a2a" />
-    </mesh>
-  );
-}
-
 class ModelErrorBoundary extends Component<
   { children: ReactNode },
   { hasError: boolean }
@@ -118,7 +109,7 @@ function BuildModel({
   scale?: number;
   position?: [number, number, number];
   visible?: boolean;
-  onLoad?: (scene: THREE.Group) => void;
+  onLoad?: (scene: THREE.Group, hasGlow: boolean) => void;
 }) {
   const { scene } = useGLTF(url, undefined);
   const modelRef = useRef<THREE.Group>(null);
@@ -128,60 +119,12 @@ function BuildModel({
   useEffect(() => {
     if (!onLoad || !clonedScene) return;
 
+    const hasGlow = enhanceModelMaterials(clonedScene);
     clonedScene.traverse((node) => {
-      if (node instanceof THREE.Mesh && node.material) {
-        node.visible = true;
-        node.castShadow = true;
-        node.receiveShadow = true;
-
-        const materials = Array.isArray(node.material)
-          ? node.material
-          : [node.material];
-        materials.forEach((mat) => {
-          const name = mat.name?.toLowerCase() || "";
-          const isGlass = name.includes("glass") || name.includes("стекло");
-          const isChrome =
-            name.includes("chrome") ||
-            name.includes("metal") ||
-            name.includes("хром");
-
-          if (isChrome) {
-            node.material = new THREE.MeshPhysicalMaterial({
-              metalness: 1,
-              roughness: 0,
-              color: new THREE.Color(0xffffff),
-              envMapIntensity: 2,
-              reflectivity: 1,
-              clearcoat: 1,
-              clearcoatRoughness: 0,
-            });
-          } else if (isGlass) {
-            node.material = new THREE.MeshPhysicalMaterial({
-              color: new THREE.Color(0xffffff),
-              transparent: true,
-              opacity: 0.05,
-              roughness: 0,
-              metalness: 0,
-              transmission: 1,
-              thickness: 0.01,
-              ior: 1.0,
-              side: THREE.DoubleSide,
-              depthWrite: false,
-              envMapIntensity: 0,
-            });
-          } else {
-            mat.transparent = false;
-            mat.opacity = 1;
-            mat.roughness = 0.5;
-            mat.metalness = 0.0;
-            mat.flatShading = false;
-            mat.needsUpdate = true;
-          }
-        });
-      }
+      node.visible = true;
     });
 
-    setTimeout(() => onLoad(clonedScene), 0);
+    setTimeout(() => onLoad(clonedScene, hasGlow), 0);
   }, [onLoad, clonedScene]);
 
   return (
@@ -266,6 +209,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
     0, 0, 0,
   ]);
   const [autoFitApplied, setAutoFitApplied] = useState(false);
+  // Bloom — дорогой двойной проход рендера; включаем только если хотя бы
+  // у одной из загруженных моделей (базовой или аддона) реально есть
+  // emissive-свечение, иначе это просто лишняя нагрузка на кадр без эффекта.
+  const [hasGlow, setHasGlow] = useState(false);
   const [cameraReady, setCameraReady] = useState<
     [number, number, number] | null
   >(null);
@@ -334,8 +281,9 @@ export default function BuildStandViewer({ area }: { area: string }) {
   };
 
   const handleModelLoad = useCallback(
-    (scene: THREE.Group) => {
+    (scene: THREE.Group, modelHasGlow: boolean = false) => {
       setIsCanvasLoading(false);
+      if (modelHasGlow) setHasGlow(true);
       if (!autoFitApplied) {
         const box = new THREE.Box3().setFromObject(scene);
         const size = box.getSize(new THREE.Vector3());
@@ -524,25 +472,39 @@ export default function BuildStandViewer({ area }: { area: string }) {
         <div className="w-full h-full">
           <Canvas
             shadows={false}
+            // При активном bloom сцена и так рендерится дважды каждый кадр
+            // (см. BloomEffect) — ограничиваем dpr, иначе на retina-экранах
+            // вращение/зум заметно лагают.
+            dpr={hasGlow ? 1 : [1, 2]}
             gl={{
               antialias: true,
-              toneMapping: THREE.ACESFilmicToneMapping,
+              // PBR Neutral (Khronos) вместо ACES Filmic — менее контрастно/
+              // насыщенно, ближе к тому, как модель выглядит в glTF Sample
+              // Viewer (github.khronos.org), точнее передаёт цвета текстур.
+              toneMapping: THREE.NeutralToneMapping,
+              logarithmicDepthBuffer: true, // борьба с z-fighting/дрожанием граней на близко расположенных поверхностях
             }}
             onCreated={({ gl }) => {
               gl.outputColorSpace = THREE.SRGBColorSpace;
-              gl.toneMapping = THREE.ACESFilmicToneMapping;
+              gl.toneMapping = THREE.NeutralToneMapping;
               gl.toneMappingExposure = 1.0;
               canvasRef.current = gl.domElement;
             }}
           >
-            <PerspectiveCamera makeDefault position={[-3, 9, 12]} fov={30} />
-            <Floor />
+            <PerspectiveCamera
+              makeDefault
+              position={[-3, 9, 12]}
+              fov={30}
+              near={0.1}
+              far={200}
+            />
+            <StudioFloor />
             <Suspense>
-              <ambientLight intensity={0.8} castShadow={false} />
-              <hemisphereLight args={[0xffffff, 0x888888, 1]} />
+              <SceneLighting />
               <Environment
                 files="/hdrs/venice_sunset_1k.hdr"
                 background={false}
+                environmentIntensity={0.9}
               />
               {/* Base stand — always visible */}
               {baseStand && (
@@ -572,6 +534,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
                   </ModelErrorBoundary>
                 ))}
               <SceneControls />
+              {hasGlow && <BloomEffect />}
             </Suspense>
           </Canvas>
         </div>

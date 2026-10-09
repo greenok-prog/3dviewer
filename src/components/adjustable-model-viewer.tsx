@@ -22,6 +22,10 @@ import StandGallery from "./StandGallery";
 import { useParams } from "next/navigation";
 import MouseHint from "./mouse-hint";
 import { ModelFile } from "@prisma/client";
+import SceneLighting from "./three/scene-lighting";
+import StudioFloor from "./three/studio-floor";
+import BloomEffect from "./three/bloom-effect";
+import { enhanceModelMaterials } from "@/lib/three/enhance-model-materials";
 
 // Типы вариантов стенда
 export type StandVariant = "construction" | "design";
@@ -74,20 +78,6 @@ function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-// Компонент для пола
-function Floor() {
-  return (
-    <mesh
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, 0.001, 0]}
-      receiveShadow={false}
-    >
-      <planeGeometry args={[100, 100]} />
-      <meshBasicMaterial color="#2a2a2a" />
-    </mesh>
-  );
-}
-
 // Упрощенная модель без сложных оптимизаций
 function Model({
   url,
@@ -99,7 +89,7 @@ function Model({
   url: string;
   scale?: number;
   position?: [number, number, number];
-  onLoad?: (scene: THREE.Group) => void;
+  onLoad?: (scene: THREE.Group, hasGlow: boolean) => void;
   onError?: (error: any) => void;
 }) {
   const { scene } = useGLTF(url, undefined);
@@ -113,68 +103,16 @@ function Model({
 
   useEffect(() => {
     if (onLoad && clonedScene) {
-      // console.log("Model loaded, applying visibility")
-
-      // Ensure the model is visible and disable shadows
+      // Хром/стекло/обычные материалы приводятся к единому виду общей
+      // функцией (см. src/lib/three/enhance-model-materials.ts) — там же
+      // отражение HDRI-фона на стекле выключено и хром распознаётся не
+      // только по имени материала, но и по его metalness/roughness.
+      const hasGlow = enhanceModelMaterials(clonedScene);
       clonedScene.traverse((node) => {
-        if (node instanceof THREE.Mesh && node.material) {
-          node.visible = true;
-          node.castShadow = true;
-          node.receiveShadow = true;
-
-          const materials = Array.isArray(node.material)
-            ? node.material
-            : [node.material];
-
-          materials.forEach((mat, i) => {
-            const name = mat.name?.toLowerCase() || "";
-            const isGlass = name.includes("glass") || name.includes("стекло");
-            const isChrome =
-              name.includes("chrome") ||
-              name.includes("metal") ||
-              name.includes("хром");
-            if (isChrome) {
-              const chromeMaterial = new THREE.MeshPhysicalMaterial({
-                metalness: 1,
-                roughness: 0,
-                color: new THREE.Color(0xffffff),
-                envMapIntensity: 2,
-                reflectivity: 1,
-                clearcoat: 1,
-                clearcoatRoughness: 0,
-              });
-
-              node.material = chromeMaterial;
-            }
-
-            if (isGlass) {
-              const glassMaterial = new THREE.MeshPhysicalMaterial({
-                color: new THREE.Color(0xffffff),
-                transparent: true,
-                opacity: 0.05, // ещё более прозрачное
-                roughness: 0,
-                metalness: 0,
-                transmission: 1,
-                thickness: 0.01,
-                ior: 1.0, // ближе к воздуху
-                side: THREE.DoubleSide,
-                depthWrite: false,
-                envMapIntensity: 0, // отключим отражения
-              });
-              node.material = glassMaterial;
-            } else {
-              mat.transparent = false;
-              mat.opacity = 1;
-              mat.roughness = 0.5;
-              mat.metalness = 0.0;
-              mat.flatShading = false;
-              mat.needsUpdate = true;
-            }
-          });
-        }
+        node.visible = true;
       });
 
-      onLoad(clonedScene);
+      onLoad(clonedScene, hasGlow);
     }
   }, [onLoad, clonedScene]);
 
@@ -499,6 +437,10 @@ export default function AdjustableModelViewer({
     0, 0, 0,
   ]);
   const [modelLoaded, setModelLoaded] = useState(false);
+  // Bloom — дорогой двойной проход рендера; включаем его только когда в
+  // модели реально нашлось emissive-свечение, иначе просто лишняя нагрузка
+  // на кадр (лаги при зуме/вращении) без какого-либо видимого эффекта.
+  const [hasGlow, setHasGlow] = useState(false);
   const [modelSize, setModelSize] = useState<THREE.Vector3 | null>(null);
   const [autoFitApplied, setAutoFitApplied] = useState(false);
   const [showControls, setShowControls] = useState(true);
@@ -506,7 +448,11 @@ export default function AdjustableModelViewer({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [webGLContextLost, setWebGLContextLost] = useState(false);
 
-  // Состояние для хранения позиции камеры
+  // "Командная" позиция камеры — React-состояние, но обновляется только
+  // когда мы САМИ хотим переместить камеру программно (например, после
+  // двойного тапа). НЕ обновляется на каждое событие OrbitControls "change",
+  // иначе при обычном вращении/зуме мышью получался ре-рендер всего дерева
+  // компонентов на каждый кадр — отсюда были лаги при движении камеры.
   const [cameraPosition, setCameraPosition] = useState<
     | {
         position: THREE.Vector3;
@@ -514,6 +460,13 @@ export default function AdjustableModelViewer({
       }
     | undefined
   >(undefined);
+
+  // Живая позиция камеры — обновляется на каждый кадр вращения/зума, но
+  // через ref, а не state, чтобы не триггерить React-рендер.
+  const liveCameraRef = useRef<{
+    position: THREE.Vector3;
+    target: THREE.Vector3;
+  } | null>(null);
 
   const [isMobile, setIsMobile] = useState(false);
 
@@ -576,37 +529,42 @@ export default function AdjustableModelViewer({
     // setAutoFitApplied(false)
   };
 
-  // Обработчик изменения позиции камеры
+  // Обработчик изменения позиции камеры — просто запоминаем в ref, без
+  // ре-рендера (см. комментарий у liveCameraRef).
   const handleCameraChange = (
     position: THREE.Vector3,
     target: THREE.Vector3
   ) => {
-    setCameraPosition({ position, target });
+    liveCameraRef.current = { position, target };
   };
 
   // Обработчик двойного тапа для приближения
   const handleDoubleTap = (point: THREE.Vector3) => {
-    if (!cameraPosition) return;
+    const current = liveCameraRef.current;
+    if (!current) return;
 
     // Создаем новую позицию камеры, приближенную к точке тапа
     const direction = new THREE.Vector3()
-      .subVectors(point, cameraPosition.position)
+      .subVectors(point, current.position)
       .normalize();
     const newPosition = new THREE.Vector3()
-      .copy(cameraPosition.position)
+      .copy(current.position)
       .addScaledVector(direction, 2);
 
-    // Обновляем позицию камеры
+    // Обновляем позицию камеры (это уже намеренное программное перемещение,
+    // поэтому здесь как раз нужен setState — CameraControls применит его
+    // через свой useEffect).
     setCameraPosition({
       position: newPosition,
       target: point,
     });
   };
 
-  const handleModelLoad = (scene: THREE.Group) => {
+  const handleModelLoad = (scene: THREE.Group, hasGlow: boolean = false) => {
     // console.log("Model loaded callback triggered")
     setModelLoaded(true);
     setLoadError(null);
+    setHasGlow(hasGlow);
     // Отключаем глобальный индикатор загрузки
     setIsCanvasLoading(false);
 
@@ -776,14 +734,22 @@ export default function AdjustableModelViewer({
       {!showFallback && (
         <div className="w-full h-full">
           <Canvas
-            shadows={false} // отключаем полностью
+            shadows={false} // realtime-тени на каждый источник света отключены ради перфоманса — тень под моделью даёт ContactShadows
+            // При активном bloom сцена и так рендерится дважды каждый кадр
+            // (см. BloomEffect) — ограничиваем dpr, иначе на retina-экранах
+            // вращение/зум заметно лагают.
+            dpr={hasGlow ? 1 : [1, 2]}
             gl={{
               antialias: true,
-              toneMapping: THREE.ACESFilmicToneMapping,
+              // PBR Neutral (Khronos) вместо ACES Filmic — менее контрастно/
+              // насыщенно, ближе к тому, как модель выглядит в glTF Sample
+              // Viewer (github.khronos.org), точнее передаёт цвета текстур.
+              toneMapping: THREE.NeutralToneMapping,
+              logarithmicDepthBuffer: true, // борьба с z-fighting/дрожанием граней на близко расположенных поверхностях
             }}
             onCreated={({ gl }) => {
               gl.outputColorSpace = THREE.SRGBColorSpace;
-              gl.toneMapping = THREE.ACESFilmicToneMapping;
+              gl.toneMapping = THREE.NeutralToneMapping;
               gl.toneMappingExposure = 1.0;
               // gl.setClearColor(new THREE.Color("#000000"), 1.0)
               canvasRef.current = gl.domElement;
@@ -792,17 +758,23 @@ export default function AdjustableModelViewer({
             {/* Компонент для установки черного фона */}
             {/* <BlackBackground /> */}
 
-            <PerspectiveCamera makeDefault position={[10, 10, 10]} fov={30} />
+            <PerspectiveCamera
+              makeDefault
+              position={[10, 10, 10]}
+              fov={30}
+              near={0.1}
+              far={200}
+            />
 
-            <Floor />
+            <StudioFloor />
 
             <Suspense>
-              <ambientLight intensity={0.8} castShadow={false} />
-              <hemisphereLight args={[0xffffff, 0x888888, 1]} />
+              <SceneLighting />
 
               <Environment
                 files="/hdrs/venice_sunset_1k.hdr"
                 background={false}
+                environmentIntensity={0.9}
               />
 
               <Model
@@ -817,6 +789,7 @@ export default function AdjustableModelViewer({
                 onCameraChange={handleCameraChange}
                 onDoubleTap={handleDoubleTap}
               />
+              {hasGlow && <BloomEffect />}
             </Suspense>
           </Canvas>
         </div>
