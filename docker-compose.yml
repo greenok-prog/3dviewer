@@ -3,10 +3,12 @@ version: '3.8'
 services:
   app:
     build: .
+    # только на 127.0.0.1: Docker обходит ufw, и без этого порт открыт всему интернету; наружу через nginx
     ports:
-      - "3100:3000"
+      - "127.0.0.1:3100:3000"
     environment:
-      DATABASE_URL: postgresql://artem:ArtemFrizen02@postgres:5432/viewer
+      # строка подключения лежит в файле .env рядом (в git не попадает)
+      DATABASE_URL: ${VIEWER_DATABASE_URL:?задайте VIEWER_DATABASE_URL в .env}
       NEXT_PUBLIC_BASE_PATH: /
       BASE_PATH: /
     networks:
