@@ -7,6 +7,7 @@ import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import AddStandTemplateDialog from "./add-stand-template-dialog"
 import PinPrompt from "./pin-prompt"
+import { sortAreas, compareAreaStrings } from "@/lib/area-order"
 
 interface StandArea {
   id: string
@@ -127,7 +128,7 @@ function GroupedStandTable({
   onRefresh: () => void
 }) {
   const grouped = useMemo(() => {
-    const areas = [...new Set(stands.map((s) => s.area))].sort()
+    const areas = [...new Set(stands.map((s) => s.area))].sort(compareAreaStrings)
     return areas.map((area) => {
       const areaStands = stands.filter((s) => s.area === area)
       const types = STAND_TYPES.map((type) => ({
@@ -261,7 +262,7 @@ export default function StandTemplatesAdmin() {
     try {
       const res = await fetch("/api/stands/manage-areas")
       const data = await res.json()
-      setAreas(data.areas || [])
+      setAreas(sortAreas(data.areas || []))
     } catch (err) {
       console.error("Error fetching areas:", err)
     }

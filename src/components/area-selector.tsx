@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
+import { sortAreas } from "@/lib/area-order"
 
 interface StandArea {
   id: string
@@ -17,7 +18,7 @@ export default function AreaSelector() {
   useEffect(() => {
     fetch("/api/stands/manage-areas")
       .then((r) => r.json())
-      .then((data) => setAreas(data.areas || []))
+      .then((data) => setAreas(sortAreas(data.areas || [])))
       .catch(console.error)
       .finally(() => setIsLoading(false))
   }, [])

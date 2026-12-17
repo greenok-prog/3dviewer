@@ -1,12 +1,13 @@
 import { prisma } from "@/lib/prisma"
 import { NextRequest, NextResponse } from "next/server"
+import { sortAreas } from "@/lib/area-order"
 
 export async function GET() {
   try {
     const areas = await prisma.standArea.findMany({
       orderBy: { sqm: "asc" },
     })
-    return NextResponse.json({ areas })
+    return NextResponse.json({ areas: sortAreas(areas) })
   } catch (error) {
     console.error("Error fetching areas:", error)
     return NextResponse.json({ error: "Error fetching areas" }, { status: 500 })
