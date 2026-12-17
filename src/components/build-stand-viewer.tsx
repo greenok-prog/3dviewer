@@ -36,9 +36,6 @@ import StudioFloor from "./three/studio-floor";
 import BloomEffect from "./three/bloom-effect";
 import { enhanceModelMaterials } from "@/lib/three/enhance-model-materials";
 
-const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"] as const;
-type StandType = (typeof STAND_TYPES)[number];
-
 interface StandTemplate {
   id: string;
   name: string;
@@ -47,6 +44,7 @@ interface StandTemplate {
   area: string;
   model_file_path: string;
   thumbnail_path: string | null;
+  created_at: string;
 }
 
 function GlobalLoader() {
@@ -103,13 +101,15 @@ function BuildModel({
   scale = 1,
   position = [0, 0, 0] as [number, number, number],
   visible = true,
+  isBase = false,
   onLoad,
 }: {
   url: string;
   scale?: number;
   position?: [number, number, number];
   visible?: boolean;
-  onLoad?: (scene: THREE.Group, hasGlow: boolean) => void;
+  isBase?: boolean;
+  onLoad?: (scene: THREE.Group, hasGlow: boolean, isBase: boolean) => void;
 }) {
   const { scene } = useGLTF(url, undefined);
   const modelRef = useRef<THREE.Group>(null);
@@ -124,8 +124,8 @@ function BuildModel({
       node.visible = true;
     });
 
-    setTimeout(() => onLoad(clonedScene, hasGlow), 0);
-  }, [onLoad, clonedScene]);
+    setTimeout(() => onLoad(clonedScene, hasGlow, isBase), 0);
+  }, [onLoad, clonedScene, isBase]);
 
   return (
     <primitive
@@ -197,18 +197,21 @@ function EmptyStandPlaceholder() {
 const BASE_CATEGORY = "BASE";
 
 export default function BuildStandViewer({ area }: { area: string }) {
-  const [activeType, setActiveType] = useState<StandType>("CORNER");
-  const [categories, setCategories] = useState<string[]>([]);
+  // Вкладки больше не фиксированные: их названия берутся из загруженных
+  // шаблонов (поле stand_type), каждая вкладка — свой набор моделей и слоёв.
+  const [activeType, setActiveType] = useState<string>("");
   const [activeCategories, setActiveCategories] = useState<string[]>([]);
-  const [stands, setStands] = useState<StandTemplate[]>([]);
+  const [allStands, setAllStands] = useState<StandTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCanvasLoading, setIsCanvasLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [webGLContextLost, setWebGLContextLost] = useState(false);
   const [modelScale, setModelScale] = useState(1);
   const [modelPosition, setModelPosition] = useState<[number, number, number]>([
     0, 0, 0,
   ]);
-  const [autoFitApplied, setAutoFitApplied] = useState(false);
+  const fitDoneRef = useRef(false);
+  const hasBaseRef = useRef(false);
   // Bloom — дорогой двойной проход рендера; включаем только если хотя бы
   // у одной из загруженных моделей (базовой или аддона) реально есть
   // emissive-свечение, иначе это просто лишняя нагрузка на кадр без эффекта.
@@ -219,6 +222,29 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const [cameraVersion, setCameraVersion] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Вкладки: уникальные названия в порядке загрузки (кто создан раньше — левее)
+  const tabs = useMemo(() => {
+    const sorted = [...allStands].sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+    const order: string[] = [];
+    sorted.forEach((s) => {
+      if (!order.includes(s.stand_type)) order.push(s.stand_type);
+    });
+    return order;
+  }, [allStands]);
+
+  const stands = useMemo(
+    () => allStands.filter((s) => s.stand_type === activeType),
+    [allStands, activeType]
+  );
+
+  const categories = useMemo(
+    () => [...new Set(stands.map((s) => s.stand_category))],
+    [stands]
+  );
 
   const baseStand = useMemo(
     () => stands.find((s) => s.stand_category.toUpperCase() === BASE_CATEGORY),
@@ -240,36 +266,44 @@ export default function BuildStandViewer({ area }: { area: string }) {
     [stands, activeCategories]
   );
 
+  hasBaseRef.current = !!baseStand;
+
   const hasAnything = stands.length > 0;
 
   const fetchStands = useCallback(async () => {
     try {
       setIsLoading(true);
-      const params = new URLSearchParams({ area, stand_type: activeType });
+      const params = new URLSearchParams({ area });
       const res = await fetch(`/api/stands?${params}`);
       const data = await res.json();
-      const fetchedStands: StandTemplate[] = data.stands || [];
-      setStands(fetchedStands);
+      const fetched: StandTemplate[] = data.stands || [];
+      setAllStands(fetched);
 
-      const uniqueCategories = [
-        ...new Set(fetchedStands.map((s) => s.stand_category)),
-      ];
-      setCategories(uniqueCategories);
+      // Открываем первую вкладку (самую раннюю по порядку загрузки)
+      const first = [...fetched].sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      )[0];
+      setActiveType(first ? first.stand_type : "");
       setActiveCategories([]);
     } catch (err) {
       console.error("Error fetching stands:", err);
     } finally {
       setIsLoading(false);
     }
-  }, [area, activeType]);
+  }, [area]);
 
   useEffect(() => {
     fetchStands();
   }, [fetchStands]);
 
-  const handleTypeChange = (type: StandType) => {
+  const handleTypeChange = (type: string) => {
+    if (type === activeType) return;
     setActiveType(type);
+    setActiveCategories([]);
     setIsCanvasLoading(true);
+    // Масштаб и ракурс камеры специально НЕ сбрасываем: при переключении
+    // вкладок стенд остаётся в том же виде, меняется только содержимое.
   };
 
   const handleCategoryToggle = (category: string) => {
@@ -281,10 +315,13 @@ export default function BuildStandViewer({ area }: { area: string }) {
   };
 
   const handleModelLoad = useCallback(
-    (scene: THREE.Group, modelHasGlow: boolean = false) => {
+    (scene: THREE.Group, modelHasGlow: boolean = false, isBase = true) => {
       setIsCanvasLoading(false);
+      setHasLoadedOnce(true);
       if (modelHasGlow) setHasGlow(true);
-      if (!autoFitApplied) {
+      // Масштаб подгоняем по базовой модели вкладки (если базы нет — по первой
+      // загрузившейся), а не по случайной: так слои не «прыгают» в размере.
+      if (!fitDoneRef.current && (isBase || !hasBaseRef.current)) {
         const box = new THREE.Box3().setFromObject(scene);
         const size = box.getSize(new THREE.Vector3());
         const center = box.getCenter(new THREE.Vector3());
@@ -299,10 +336,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
           setCameraReady([-d * 0.3, d * 0.7, d]);
           setCameraVersion((v) => v + 1);
         }
-        setAutoFitApplied(true);
+        fitDoneRef.current = true;
       }
     },
-    [autoFitApplied]
+    []
   );
 
   useEffect(() => {
@@ -315,7 +352,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const handleRetry = () => {
     setWebGLContextLost(false);
     setIsCanvasLoading(true);
-    setAutoFitApplied(false);
+    fitDoneRef.current = false;
     window.location.reload();
   };
 
@@ -323,7 +360,17 @@ export default function BuildStandViewer({ area }: { area: string }) {
 
   return (
     <div className="relative w-full h-screen bg-black overflow-hidden">
-      {isCanvasLoading && !showFallback && hasAnything && <GlobalLoader />}
+      {/* Полный экран загрузки — только при первом открытии. При смене вкладки
+          — маленький индикатор, чтобы не перекрывать вид стенда. */}
+      {isCanvasLoading && !showFallback && hasAnything && !hasLoadedOnce && (
+        <GlobalLoader />
+      )}
+      {isCanvasLoading && !showFallback && hasAnything && hasLoadedOnce && (
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-full text-white text-xs">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          Loading…
+        </div>
+      )}
       {showFallback && <WebGLErrorFallback onRetry={handleRetry} />}
 
       {/* Top bar */}
@@ -347,24 +394,26 @@ export default function BuildStandViewer({ area }: { area: string }) {
             All models
           </a>
         </div>
-        {/* Row 2 (mobile) / Center (desktop): type tabs */}
-        <div className="flex justify-center md:mt-0">
-          <div className="flex gap-0.5 md:gap-1 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg p-0.5 md:p-1">
-            {STAND_TYPES.map((type) => (
-              <button
-                key={type}
-                onClick={() => handleTypeChange(type)}
-                className={`px-2.5 py-1.5 md:px-4 md:py-2 rounded-md text-xs md:text-sm font-medium transition-colors ${
-                  activeType === type
-                    ? "bg-white text-black"
-                    : "text-gray-300 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                {type}
-              </button>
-            ))}
+        {/* Row 2 (mobile) / Center (desktop): вкладки — названия задаются в админке */}
+        {tabs.length > 0 && (
+          <div className="flex justify-center md:mt-0">
+            <div className="flex gap-0.5 md:gap-1 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg p-0.5 md:p-1 max-w-full overflow-x-auto">
+              {tabs.map((type) => (
+                <button
+                  key={type}
+                  onClick={() => handleTypeChange(type)}
+                  className={`px-2.5 py-1.5 md:px-4 md:py-2 rounded-md text-xs md:text-sm font-medium whitespace-nowrap transition-colors ${
+                    activeType === type
+                      ? "bg-white text-black"
+                      : "text-gray-300 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  {type}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Sidebar toggle button */}
@@ -511,6 +560,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
                 <ModelErrorBoundary key={`eb-${baseStand.id}`}>
                   <BuildModel
                     key={baseStand.id}
+                    isBase
                     url={baseStand.model_file_path}
                     scale={modelScale}
                     position={modelPosition}

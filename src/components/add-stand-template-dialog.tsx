@@ -17,12 +17,14 @@ import {
 import { Select } from "@/components/ui/select"
 import { Loader2, Upload, Plus } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { MAX_TABS_PER_AREA, MAX_TAB_NAME_LENGTH, cleanTabName } from "@/lib/stand-config"
 
-const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"]
 interface AddStandTemplateDialogProps {
   onSuccess?: () => void
   existingCategories?: string[]
   existingAreas?: string[]
+  // уже созданные вкладки по каждой площади: { "4x3 inline": ["Базовый", "Premium"] }
+  tabsByArea?: Record<string, string[]>
   defaultArea?: string
   defaultType?: string
   trigger?: React.ReactNode
@@ -32,6 +34,7 @@ export default function AddStandTemplateDialog({
   onSuccess,
   existingCategories = [],
   existingAreas = [],
+  tabsByArea = {},
   defaultArea,
   defaultType,
   trigger,
@@ -43,7 +46,9 @@ export default function AddStandTemplateDialog({
     stand_category: "",
     area: defaultArea || "",
     newCategory: "",
+    newTab: "",
   })
+  const [useNewTab, setUseNewTab] = useState(false)
 
   const [modelFile, setModelFile] = useState<File | null>(null)
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null)
@@ -61,8 +66,17 @@ export default function AddStandTemplateDialog({
 
   const handleSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { name, value } = e.target
+    // при смене площади список вкладок другой — выбранную вкладку сбрасываем
+    if (name === "area") {
+      setUseNewTab(false)
+      setFormData((prev) => ({ ...prev, area: value, stand_type: "", newTab: "" }))
+      return
+    }
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
+
+  const tabsForArea = tabsByArea[formData.area] ?? []
+  const tabLimitReached = tabsForArea.length >= MAX_TABS_PER_AREA
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -71,8 +85,18 @@ export default function AddStandTemplateDialog({
     const category = (useNewCategory || existingCategories.length === 0)
       ? formData.newCategory
       : formData.stand_category
-    if (!formData.stand_type || !category || !formData.area || !modelFile) {
+    const typed = cleanTabName(
+      useNewTab || tabsForArea.length === 0 ? formData.newTab : formData.stand_type
+    )
+    // "premium" и "Premium" — одна и та же вкладка
+    const tab =
+      tabsForArea.find((t) => t.toLowerCase() === typed.toLowerCase()) ?? typed
+    if (!tab || !category || !formData.area || !modelFile) {
       setError("Please fill in all required fields")
+      return
+    }
+    if (!tabsForArea.includes(tab) && tabsForArea.length >= MAX_TABS_PER_AREA) {
+      setError(`This area already has ${MAX_TABS_PER_AREA} tabs (the maximum)`)
       return
     }
 
@@ -80,7 +104,7 @@ export default function AddStandTemplateDialog({
     try {
       const fd = new FormData()
       fd.append("name", category)
-      fd.append("stand_type", formData.stand_type)
+      fd.append("stand_type", tab)
       fd.append("stand_category", category)
       fd.append("area", formData.area)
       fd.append("model", modelFile)
@@ -106,7 +130,8 @@ export default function AddStandTemplateDialog({
   }
 
   const resetForm = () => {
-    setFormData({ stand_type: defaultType || "", stand_category: "", area: defaultArea || "", newCategory: "" })
+    setFormData({ stand_type: defaultType || "", stand_category: "", area: defaultArea || "", newCategory: "", newTab: "" })
+    setUseNewTab(false)
     setModelFile(null)
     setThumbnailFile(null)
     setUseNewCategory(false)
@@ -140,17 +165,6 @@ export default function AddStandTemplateDialog({
             )}
 
             <div>
-              <Label>Stand Type *</Label>
-              <Select
-                name="stand_type"
-                value={formData.stand_type}
-                onChange={handleSelectChange}
-                placeholder="Select type"
-                options={STAND_TYPES.map((t) => ({ value: t, label: t }))}
-              />
-            </div>
-
-            <div>
               <Label>Area *</Label>
               <Select
                 name="area"
@@ -159,6 +173,59 @@ export default function AddStandTemplateDialog({
                 placeholder="Select area"
                 options={existingAreas.map((a) => ({ value: a, label: a }))}
               />
+            </div>
+
+            <div>
+              <Label>Tab name *</Label>
+              {tabsForArea.length > 0 && !useNewTab ? (
+                <div className="space-y-2">
+                  <Select
+                    name="stand_type"
+                    value={formData.stand_type}
+                    onChange={handleSelectChange}
+                    placeholder="Select tab"
+                    options={tabsForArea.map((t) => ({ value: t, label: t }))}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setUseNewTab(true)}
+                    disabled={tabLimitReached}
+                  >
+                    + New tab
+                  </Button>
+                  {tabLimitReached && (
+                    <p className="text-xs text-amber-400">
+                      Limit reached: {MAX_TABS_PER_AREA} tabs per area. Choose an existing tab.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Input
+                    name="newTab"
+                    value={formData.newTab}
+                    onChange={handleInputChange}
+                    placeholder="Tab name shown on the site (e.g. Basic, Premium)"
+                    maxLength={MAX_TAB_NAME_LENGTH}
+                  />
+                  {tabsForArea.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setUseNewTab(false)}
+                    >
+                      Choose existing
+                    </Button>
+                  )}
+                </div>
+              )}
+              <p className="text-xs text-gray-500 mt-1">
+                Each tab on the build page has its own stand and its own layers
+                (up to {MAX_TABS_PER_AREA} tabs per area).
+              </p>
             </div>
 
             <div>
@@ -192,6 +259,10 @@ export default function AddStandTemplateDialog({
                     onChange={handleInputChange}
                     placeholder="Enter category name (e.g., FURNITURE)"
                   />
+                  <p className="text-xs text-gray-500">
+                    BASE = the main stand of this tab (always visible). Other
+                    categories become layers that can be switched on and off.
+                  </p>
                   {existingCategories.length > 0 && (
                     <Button
                       type="button"

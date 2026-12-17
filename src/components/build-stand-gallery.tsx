@@ -26,7 +26,13 @@ export default function BuildStandGallery({ area, standType }: BuildStandGallery
   const [currentIndex, setCurrentIndex] = useState(0)
 
   useEffect(() => {
-    fetch(`/api/stands/media?area=${area}&stand_type=${standType}`)
+    if (!standType) {
+      setItems([])
+      return
+    }
+    fetch(
+      `/api/stands/media?area=${encodeURIComponent(area)}&stand_type=${encodeURIComponent(standType)}`
+    )
       .then((r) => r.json())
       .then((data) => {
         const media = (data.media || []).map((m: any) => ({

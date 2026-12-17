@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input"
 import AddStandTemplateDialog from "./add-stand-template-dialog"
 import PinPrompt from "./pin-prompt"
 import { sortAreas, compareAreaStrings } from "@/lib/area-order"
+import { MAX_TABS_PER_AREA } from "@/lib/stand-config"
 
 interface StandArea {
   id: string
@@ -26,15 +27,13 @@ interface StandTemplate {
   created_at: string
 }
 
-const STAND_TYPES = ["CORNER", "INLINE", "PENINSULA"]
-
 function MediaManager({ area, standType }: { area: string; standType: string }) {
   const [media, setMedia] = useState<{ id: string; url: string; media_type: string }[]>([])
   const [open, setOpen] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const fetchMedia = () => {
-    fetch(`/api/stands/media?area=${area}&stand_type=${standType}`)
+    fetch(`/api/stands/media?area=${encodeURIComponent(area)}&stand_type=${encodeURIComponent(standType)}`)
       .then((r) => r.json())
       .then((d) => setMedia(d.media || []))
       .catch(console.error)
@@ -118,26 +117,40 @@ function GroupedStandTable({
   stands,
   categories,
   areas,
+  tabsByArea,
   onDelete,
   onRefresh,
 }: {
   stands: StandTemplate[]
   categories: string[]
   areas: string[]
+  tabsByArea: Record<string, string[]>
   onDelete: (id: string) => void
   onRefresh: () => void
 }) {
+  // Показываем все площади (даже пустые), внутри — вкладки в порядке создания
   const grouped = useMemo(() => {
-    const areas = [...new Set(stands.map((s) => s.area))].sort(compareAreaStrings)
-    return areas.map((area) => {
-      const areaStands = stands.filter((s) => s.area === area)
-      const types = STAND_TYPES.map((type) => ({
+    const allAreas = [...new Set([...areas, ...stands.map((s) => s.area)])].sort(
+      compareAreaStrings
+    )
+    return allAreas.map((area) => {
+      const areaStands = stands
+        .filter((s) => s.area === area)
+        .sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+        )
+      const order: string[] = []
+      areaStands.forEach((s) => {
+        if (!order.includes(s.stand_type)) order.push(s.stand_type)
+      })
+      const types = order.map((type) => ({
         type,
         items: areaStands.filter((s) => s.stand_type === type),
-      })).filter((g) => g.items.length > 0)
+      }))
       return { area, types }
     })
-  }, [stands])
+  }, [stands, areas])
 
   return (
     <div className="space-y-10">
@@ -156,6 +169,7 @@ function GroupedStandTable({
                     defaultType={type}
                     existingCategories={categories}
                     existingAreas={areas}
+                    tabsByArea={tabsByArea}
                     onSuccess={onRefresh}
                     trigger={
                       <Button size="sm" variant="ghost" className="h-7 text-xs">
@@ -204,27 +218,33 @@ function GroupedStandTable({
                 </table>
               </div>
             ))}
-            {/* Add button for types not yet present */}
-            {STAND_TYPES.filter((t) => !types.some((g) => g.type === t)).map((type) => (
-              <div key={type} className="border border-dashed border-gray-800 rounded-lg">
-                <div className="flex items-center justify-between px-4 py-2">
-                  <h3 className="font-semibold text-sm tracking-wide text-gray-500">{type}</h3>
-                  <AddStandTemplateDialog
-                    defaultArea={area}
-                    defaultType={type}
-                    existingCategories={categories}
-                    existingAreas={areas}
-                    onSuccess={onRefresh}
-                    trigger={
-                      <Button size="sm" variant="ghost" className="h-7 text-xs text-gray-500">
-                        <Plus className="h-3 w-3 mr-1" />
-                        Add
-                      </Button>
-                    }
-                  />
-                </div>
+            {/* Новая вкладка для этой площади — название вводите сами */}
+            <div className="border border-dashed border-gray-800 rounded-lg">
+              <div className="flex items-center justify-between px-4 py-2">
+                <h3 className="font-semibold text-sm tracking-wide text-gray-500">
+                  {types.length === 0
+                    ? "No tabs yet"
+                    : types.length >= MAX_TABS_PER_AREA
+                      ? `Tab limit reached (${MAX_TABS_PER_AREA})`
+                      : `Tabs: ${types.length} / ${MAX_TABS_PER_AREA}`}
+                </h3>
+                {types.length < MAX_TABS_PER_AREA && (
+                <AddStandTemplateDialog
+                  defaultArea={area}
+                  existingCategories={categories}
+                  existingAreas={areas}
+                  tabsByArea={tabsByArea}
+                  onSuccess={onRefresh}
+                  trigger={
+                    <Button size="sm" variant="ghost" className="h-7 text-xs text-gray-500">
+                      <Plus className="h-3 w-3 mr-1" />
+                      Add tab
+                    </Button>
+                  }
+                />
+                )}
               </div>
-            ))}
+            </div>
           </div>
         </div>
       ))}
@@ -243,6 +263,20 @@ export default function StandTemplatesAdmin() {
   const [newAreaSqm, setNewAreaSqm] = useState("")
 
   const areaStrings = useMemo(() => areas.map((a) => a.size), [areas])
+
+  // { площадь: [названия вкладок] } — для выпадающего списка в окне загрузки
+  const tabsByArea = useMemo(() => {
+    const sorted = [...stands].sort(
+      (a, b) =>
+        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    )
+    const map: Record<string, string[]> = {}
+    sorted.forEach((s) => {
+      map[s.area] = map[s.area] || []
+      if (!map[s.area].includes(s.stand_type)) map[s.area].push(s.stand_type)
+    })
+    return map
+  }, [stands])
 
   useEffect(() => {
     const verified = localStorage.getItem("pinVerified")
@@ -367,6 +401,7 @@ export default function StandTemplatesAdmin() {
             onSuccess={fetchStands}
             existingCategories={categories}
             existingAreas={areaStrings}
+            tabsByArea={tabsByArea}
           />
         </div>
       </div>
@@ -419,7 +454,7 @@ export default function StandTemplatesAdmin() {
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin" />
         </div>
-      ) : stands.length === 0 ? (
+      ) : stands.length === 0 && areaStrings.length === 0 ? (
         <div className="text-center py-12 bg-white/5 border border-gray-800 rounded-lg">
           <h3 className="text-xl mb-2">No stand templates yet</h3>
           <p className="text-gray-400 mb-6">
@@ -429,10 +464,11 @@ export default function StandTemplatesAdmin() {
             onSuccess={fetchStands}
             existingCategories={categories}
             existingAreas={areaStrings}
+            tabsByArea={tabsByArea}
           />
         </div>
       ) : (
-        <GroupedStandTable stands={stands} categories={categories} areas={areaStrings} onDelete={handleDelete} onRefresh={fetchStands} />
+        <GroupedStandTable stands={stands} categories={categories} areas={areaStrings} tabsByArea={tabsByArea} onDelete={handleDelete} onRefresh={fetchStands} />
       )}
     </div>
   )

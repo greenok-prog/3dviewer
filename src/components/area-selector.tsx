@@ -46,12 +46,15 @@ export default function AreaSelector() {
         <Link
           key={id}
           href={`/build/${size}`}
-          className="group relative flex flex-col items-center justify-center p-8 bg-white/5 border border-gray-800 rounded-xl hover:border-white/30 hover:bg-white/10 transition-all duration-200"
+          className="group relative flex flex-col items-center justify-center px-3 py-8 sm:px-4 bg-white/5 border border-gray-800 rounded-xl hover:border-white/30 hover:bg-white/10 transition-all duration-200"
         >
-          <span className="text-4xl font-bold mb-2 group-hover:scale-110 transition-transform">
+          <span className="text-sm sm:text-base font-medium whitespace-nowrap text-gray-200 mb-2">
             {size}
           </span>
-          <span className="text-gray-400 text-sm">{sqm} m²</span>
+          <span className="flex items-baseline gap-1 group-hover:scale-110 transition-transform">
+            <span className="text-5xl font-bold leading-none">{sqm}</span>
+            <span className="text-lg text-gray-400">m²</span>
+          </span>
         </Link>
       ))}
     </div>

@@ -4,6 +4,7 @@ import path from "path"
 import fs from "fs"
 import { nanoid } from "nanoid"
 import { writeFile } from "fs/promises"
+import { MAX_TABS_PER_AREA, cleanTabName } from "@/lib/stand-config"
 
 const UPLOAD_DIR = path.join(process.cwd(), "public", "uploads")
 
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData()
     const name = formData.get("name") as string
-    const standType = formData.get("stand_type") as string
+    const standType = cleanTabName((formData.get("stand_type") as string) || "")
     const standCategory = formData.get("stand_category") as string
     const area = (formData.get("area") as string)?.replace(/[хХ]/g, "x")
     const modelFile = formData.get("model") as File | null
@@ -54,6 +55,20 @@ export async function POST(request: NextRequest) {
 
     if (!name || !standType || !standCategory || !area || !modelFile) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+    }
+
+    // Лимит вкладок на площадь: новую вкладку сверх лимита создать нельзя
+    const existingTabs = await prisma.standTemplate.findMany({
+      where: { area },
+      select: { stand_type: true },
+      distinct: ["stand_type"],
+    })
+    const isNewTab = !existingTabs.some((t) => t.stand_type === standType)
+    if (isNewTab && existingTabs.length >= MAX_TABS_PER_AREA) {
+      return NextResponse.json(
+        { error: `Limit reached: at most ${MAX_TABS_PER_AREA} tabs per area` },
+        { status: 400 }
+      )
     }
 
     const id = nanoid()
