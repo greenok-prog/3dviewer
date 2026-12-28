@@ -86,19 +86,23 @@ export function enhanceModelMaterials(root: THREE.Object3D): boolean {
             : new THREE.Color(0xffffff),
           metalness: 0,
           roughness: 0.1,
-          transmission: 1,
-          thickness: 0.4,
-          ior: 1.5,
+          // Тонкое листовое стекло (столешница, акрил): раньше стояло thickness 0.4
+          // и DoubleSide - дальняя грань листа рефрактилась второй раз, и казалось,
+          // что стекло двойное. Теперь лист считается тонким, видна только
+          // передняя грань, блик от clearcoat слабый.
+          transmission: 0.92,
+          thickness: 0.02,
+          ior: 1.25,
           // Отражение HDRI-окружения намеренно выключено (envMapIntensity=0) —
           // иначе на стекле читается сам фон HDRI (например, гора/небо),
           // что выглядит чужеродно. Блики от прямых источников света
           // (не завязаны на envMap) при этом остаются.
           envMapIntensity: 0,
-          clearcoat: 1,
-          clearcoatRoughness: 0.02,
+          clearcoat: 0.25,
+          clearcoatRoughness: 0.05,
           transparent: true,
           opacity: 1,
-          side: THREE.DoubleSide,
+          side: THREE.FrontSide,
           depthWrite: false,
         });
       }

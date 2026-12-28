@@ -25,8 +25,10 @@ import {
   Loader2,
   RefreshCw,
   ArrowLeft,
-  PanelRightOpen,
-  PanelRightClose,
+  MessageCircle,
+  RotateCcw,
+  RotateCw,
+  Trash2,
 } from "lucide-react";
 import Link from "next/link";
 import MouseHint from "./mouse-hint";
@@ -35,6 +37,24 @@ import SceneLighting from "./three/scene-lighting";
 import StudioFloor from "./three/studio-floor";
 import BloomEffect from "./three/bloom-effect";
 import { enhanceModelMaterials } from "@/lib/three/enhance-model-materials";
+import { WHATSAPP_NUMBER } from "@/lib/contact";
+import BuildSidePanel, { type PanelItem } from "./build-side-panel";
+import PlacedFurniture, {
+  type Pose,
+  type FurnitureSize,
+} from "./three/placed-furniture";
+import { extractTriangles } from "@/lib/furniture/extract-triangles";
+import {
+  buildFootprint,
+  buildBandMap,
+  findFreeSpot,
+  isFree,
+  moveWithSlide,
+  rotFromIndex,
+  ROT_STEPS,
+  type Box,
+  type Footprint,
+} from "@/lib/furniture/placement";
 
 interface StandTemplate {
   id: string;
@@ -102,6 +122,7 @@ function BuildModel({
   position = [0, 0, 0] as [number, number, number],
   visible = true,
   isBase = false,
+  standId,
   onLoad,
 }: {
   url: string;
@@ -109,10 +130,18 @@ function BuildModel({
   position?: [number, number, number];
   visible?: boolean;
   isBase?: boolean;
-  onLoad?: (scene: THREE.Group, hasGlow: boolean, isBase: boolean) => void;
+  standId?: string;
+  onLoad?: (
+    scene: THREE.Group,
+    hasGlow: boolean,
+    isBase: boolean,
+    standId?: string
+  ) => void;
 }) {
   const { scene } = useGLTF(url, undefined);
   const modelRef = useRef<THREE.Group>(null);
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
 
   const clonedScene = useMemo(() => scene.clone(), [scene]);
 
@@ -123,9 +152,11 @@ function BuildModel({
     clonedScene.traverse((node) => {
       node.visible = true;
     });
+    // traverse выше включил и корень модели — возвращаем то, что просили
+    clonedScene.visible = visibleRef.current;
 
-    setTimeout(() => onLoad(clonedScene, hasGlow, isBase), 0);
-  }, [onLoad, clonedScene, isBase]);
+    setTimeout(() => onLoad(clonedScene, hasGlow, isBase, standId), 0);
+  }, [onLoad, clonedScene, isBase, standId]);
 
   return (
     <primitive
@@ -172,6 +203,7 @@ function Loader() {
 function SceneControls() {
   return (
     <OrbitControls
+      makeDefault
       enableDamping
       dampingFactor={0.1}
       minDistance={1}
@@ -195,12 +227,18 @@ function EmptyStandPlaceholder() {
 }
 
 const BASE_CATEGORY = "BASE";
+const NOTICE_MS = 3500;
+const MAX_COPIES = 6;
+// Экземпляр мебели = «категория#номер». Одна категория (слой) может стоять несколько раз.
+const catOf = (key: string) => key.slice(0, key.lastIndexOf("#"));
 
 export default function BuildStandViewer({ area }: { area: string }) {
   // Вкладки больше не фиксированные: их названия берутся из загруженных
   // шаблонов (поле stand_type), каждая вкладка — свой набор моделей и слоёв.
   const [activeType, setActiveType] = useState<string>("");
-  const [activeCategories, setActiveCategories] = useState<string[]>([]);
+  const [instances, setInstances] = useState<string[]>([]);
+  const instSeq = useRef(0);
+  const [groundMinY, setGroundMinY] = useState(0); // низ базы в координатах модели
   const [allStands, setAllStands] = useState<StandTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCanvasLoading, setIsCanvasLoading] = useState(true);
@@ -222,6 +260,23 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const [cameraVersion, setCameraVersion] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // --- Мебель: слои-опции вкладки, которые клиент ставит, двигает и крутит ---
+  const [poses, setPoses] = useState<Record<string, Pose>>({});
+  const [sizes, setSizes] = useState<Record<string, FurnitureSize>>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [blockedId, setBlockedId] = useState<string | null>(null);
+  const [footprint, setFootprint] = useState<Footprint | null>(null);
+  const [trisVersion, setTrisVersion] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const posesRef = useRef<Record<string, Pose>>({});
+  const sizesRef = useRef<Record<string, FurnitureSize>>({});
+  const footprintRef = useRef<Footprint | null>(null);
+  const trisRef = useRef<Map<string, Float32Array>>(new Map());
+  const pendingRef = useRef<Map<string, Pose>>(new Map()); // ключ экземпляра -> поза из ссылки
+  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  sizesRef.current = sizes;
+  footprintRef.current = footprint;
 
   // Вкладки: уникальные названия в порядке загрузки (кто создан раньше — левее)
   const tabs = useMemo(() => {
@@ -256,14 +311,24 @@ export default function BuildStandViewer({ area }: { area: string }) {
     [categories]
   );
 
-  const addonStands = useMemo(
+  // Каждая категория-опция вкладки — предмет, который можно поставить на стенд.
+  // Если в категории несколько файлов, они двигаются вместе как один предмет.
+  const furnitureItems = useMemo<PanelItem[]>(
     () =>
-      stands.filter(
-        (s) =>
-          s.stand_category.toUpperCase() !== BASE_CATEGORY &&
-          activeCategories.includes(s.stand_category)
-      ),
-    [stands, activeCategories]
+      addonCategories.map((cat) => {
+        const tpls = stands.filter((s) => s.stand_category === cat);
+        return {
+          id: cat,
+          name: cat,
+          thumbnail: tpls.find((t) => t.thumbnail_path)?.thumbnail_path ?? null,
+          urls: tpls.map((t) => t.model_file_path),
+        };
+      }),
+    [addonCategories, stands]
+  );
+  const itemsById = useMemo(
+    () => Object.fromEntries(furnitureItems.map((i) => [i.id, i])),
+    [furnitureItems]
   );
 
   hasBaseRef.current = !!baseStand;
@@ -284,8 +349,63 @@ export default function BuildStandViewer({ area }: { area: string }) {
         (a, b) =>
           new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       )[0];
-      setActiveType(first ? first.stand_type : "");
-      setActiveCategories([]);
+
+      // Если открыта ссылка из заявки клиента (?tab=...&layer=...), показываем
+      // именно ту конфигурацию, которую он собрал.
+      const sp = new URLSearchParams(window.location.search);
+      const wantedTab = sp.get("tab");
+      const startTab =
+        wantedTab && fetched.some((s) => s.stand_type === wantedTab)
+          ? wantedTab
+          : first
+            ? first.stand_type
+            : "";
+      const availableLayers = new Set(
+        fetched
+          .filter((s) => s.stand_type === startTab)
+          .map((s) => s.stand_category)
+      );
+      setActiveType(startTab);
+      const layers = sp
+        .getAll("layer")
+        .filter(
+          (l) => availableLayers.has(l) && l.toUpperCase() !== BASE_CATEGORY
+        );
+      // Расстановка из ссылки: furn=<категория>~x~z~поворот (x, z в сантиметрах),
+      // запись повторяется для каждой копии предмета.
+      pendingRef.current.clear();
+      const fromLink: Record<string, Pose[]> = {};
+      sp.getAll("furn").forEach((entry) => {
+        const [rawName, x, z, r] = entry.split("~");
+        let name = rawName;
+        try {
+          name = decodeURIComponent(rawName);
+        } catch {}
+        const px = Number(x) / 100;
+        const pz = Number(z) / 100;
+        const ri = Math.round(Number(r));
+        if (!layers.includes(name) || !isFinite(px) || !isFinite(pz) || !isFinite(ri))
+          return;
+        (fromLink[name] ||= []).push({
+          x: px,
+          z: pz,
+          rotIdx: ((ri % ROT_STEPS) + ROT_STEPS) % ROT_STEPS,
+        });
+      });
+      const restored: string[] = [];
+      layers.forEach((cat) => {
+        const poses0 = (fromLink[cat] ?? []).slice(0, MAX_COPIES);
+        if (poses0.length === 0) {
+          restored.push(`${cat}#${++instSeq.current}`);
+        } else {
+          poses0.forEach((pose) => {
+            const key = `${cat}#${++instSeq.current}`;
+            pendingRef.current.set(key, pose);
+            restored.push(key);
+          });
+        }
+      });
+      setInstances(restored);
     } catch (err) {
       console.error("Error fetching stands:", err);
     } finally {
@@ -300,22 +420,40 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const handleTypeChange = (type: string) => {
     if (type === activeType) return;
     setActiveType(type);
-    setActiveCategories([]);
+    setInstances([]);
+    // мебель принадлежит вкладке: у другой вкладки другая база и другие предметы
+    pendingRef.current.clear();
+    posesRef.current = {};
+    setPoses({});
+    setSizes({});
+    setSelectedId(null);
+    setFootprint(null);
     setIsCanvasLoading(true);
     // Масштаб и ракурс камеры специально НЕ сбрасываем: при переключении
     // вкладок стенд остаётся в том же виде, меняется только содержимое.
   };
 
-  const handleCategoryToggle = (category: string) => {
-    setActiveCategories((prev) =>
-      prev.includes(category)
-        ? prev.filter((c) => c !== category)
-        : [...prev, category]
-    );
-  };
-
   const handleModelLoad = useCallback(
-    (scene: THREE.Group, modelHasGlow: boolean = false, isBase = true) => {
+    (
+      scene: THREE.Group,
+      modelHasGlow: boolean = false,
+      isBase = true,
+      standId?: string
+    ) => {
+      // Запоминаем геометрию базы: по ней считаем, где на полу стены и стойки
+      if (standId && isBase) {
+        try {
+          const tris = extractTriangles(scene);
+          trisRef.current.set(standId, tris);
+          // Самая нижняя точка базы: пол сцены опускаем до неё
+          let minY = Infinity;
+          for (let i = 1; i < tris.length; i += 3) if (tris[i] < minY) minY = tris[i];
+          setGroundMinY(isFinite(minY) ? minY : 0);
+          setTrisVersion((v) => v + 1);
+        } catch (err) {
+          console.error("Footprint extraction failed:", err);
+        }
+      }
       setIsCanvasLoading(false);
       setHasLoadedOnce(true);
       if (modelHasGlow) setHasGlow(true);
@@ -342,12 +480,346 @@ export default function BuildStandViewer({ area }: { area: string }) {
     []
   );
 
+  const showNotice = useCallback((text: string) => {
+    setNotice(text);
+    if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    noticeTimer.current = setTimeout(() => setNotice(null), NOTICE_MS);
+  }, []);
+  useEffect(
+    () => () => {
+      if (noticeTimer.current) clearTimeout(noticeTimer.current);
+    },
+    []
+  );
+
+  const commitPoses = useCallback((next: Record<string, Pose>) => {
+    posesRef.current = next;
+    setPoses(next);
+  }, []);
+
+  // Навесные предметы (телевизор: низ файла заметно выше пола) висят на стене.
+  // Для них считаем карту стен на их высоте; ставить можно только к стене.
+  const wallCacheRef = useRef<{ fp: Footprint | null; maps: Map<string, Uint8Array> }>({
+    fp: null,
+    maps: new Map(),
+  });
+  const hangOf = (id: string): { hang?: boolean; wall?: Uint8Array } => {
+    const fp = footprintRef.current;
+    const size = sizesRef.current[id];
+    const bid = baseStand?.id;
+    if (!fp || !size || !bid) return {};
+    if (size.minY - fp.floorY < 0.6) return {};
+    const tris = trisRef.current.get(bid);
+    if (!tris) return {};
+    if (wallCacheRef.current.fp !== fp) wallCacheRef.current = { fp, maps: new Map() };
+    const key = `${size.minY.toFixed(3)}|${size.height.toFixed(3)}`;
+    let wall = wallCacheRef.current.maps.get(key);
+    if (!wall) {
+      wall = buildBandMap(tris, fp, size.minY + 0.05, size.minY + Math.max(0.1, size.height - 0.05));
+      wallCacheRef.current.maps.set(key, wall);
+    }
+    return { hang: true, wall };
+  };
+
+  // Прямоугольники всех поставленных предметов (кроме exceptId)
+  const otherBoxes = (exceptId: string | null): Box[] => {
+    const out: Box[] = [];
+    for (const [id, pose] of Object.entries(posesRef.current)) {
+      const size = sizesRef.current[id];
+      if (id === exceptId || !size) continue;
+      out.push({
+        x: pose.x,
+        z: pose.z,
+        rot: rotFromIndex(pose.rotIdx),
+        hx: size.hx,
+        hz: size.hz,
+        ...hangOf(id),
+      });
+    }
+    return out;
+  };
+
+  // Модели опций грузим заранее, чтобы клик срабатывал мгновенно
+  useEffect(() => {
+    furnitureItems.forEach((i) => i.urls.forEach((u) => useGLTF.preload(u)));
+  }, [furnitureItems]);
+
+  // Карта пола по базе стенда (стены, стойки, всё, что торчит над полом)
+  const baseStandId = baseStand?.id;
+  useEffect(() => {
+    if (!baseStandId) {
+      setFootprint(null);
+      return;
+    }
+    const base = trisRef.current.get(baseStandId);
+    if (!base) return; // база ещё грузится — карта появится после загрузки
+    setFootprint(buildFootprint(base));
+  }, [baseStandId, trisVersion]);
+
+  // Ставит новые предметы и проверяет стоящие. Новый предмет появляется на том
+  // месте, где он стоит в самом файле (как вы его поставили в Archicad); если
+  // там занято — на ближайшем свободном.
+  useEffect(() => {
+    const fp = footprint;
+    if (!fp) return;
+    const next = { ...posesRef.current };
+    const removed: string[] = [];
+    let changed = false;
+
+    const boxOf = (id: string, pose: Pose): Box => ({
+      x: pose.x,
+      z: pose.z,
+      rot: rotFromIndex(pose.rotIdx),
+      hx: sizes[id].hx,
+      hz: sizes[id].hz,
+      ...hangOf(id),
+    });
+    const othersOf = (id: string): Box[] =>
+      instances
+        .filter((o) => o !== id && next[o] && sizes[o])
+        .map((o) => boxOf(o, next[o]));
+
+    for (const id of instances) {
+      const size = sizes[id];
+      if (!size) continue;
+      const cur = next[id];
+      if (cur) {
+        const others = othersOf(id);
+        if (isFree(fp, boxOf(id, cur), others)) continue;
+        const spot = findFreeSpot(fp, boxOf(id, cur), others, cur, 2);
+        if (spot) {
+          next[id] = { ...cur, x: spot.x, z: spot.z };
+        } else {
+          delete next[id];
+          removed.push(id);
+        }
+        changed = true;
+      } else {
+        const pending = pendingRef.current.get(id);
+        pendingRef.current.delete(id);
+        const rotIdx = pending?.rotIdx ?? 0;
+        const home = pending ?? { x: size.cx, z: size.cz };
+        const probe: Box = {
+          x: home.x,
+          z: home.z,
+          rot: rotFromIndex(rotIdx),
+          hx: size.hx,
+          hz: size.hz,
+          ...hangOf(id),
+        };
+        const others = othersOf(id);
+        let spot: { x: number; z: number } | null = isFree(fp, probe, others)
+          ? { x: home.x, z: home.z }
+          : null;
+        // Координаты в ссылке округлены до см — пробуем соседние точки,
+        // чтобы предмет у стены не «отскакивал» на 10 см
+        for (let d = 1; !spot && pending && d <= 3; d++) {
+          for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]]) {
+            const c = { ...probe, x: home.x + dx / 100, z: home.z + dz / 100 };
+            if (isFree(fp, c, others)) {
+              spot = { x: c.x, z: c.z };
+              break;
+            }
+          }
+        }
+        if (!spot) spot = findFreeSpot(fp, probe, others, home);
+        if (spot) {
+          next[id] = { x: spot.x, z: spot.z, rotIdx };
+          changed = true;
+        } else {
+          removed.push(id);
+        }
+      }
+    }
+
+    if (changed) commitPoses(next);
+    if (removed.length > 0) {
+      setInstances((prev) => prev.filter((id) => !removed.includes(id)));
+      setSelectedId((cur) => (cur && removed.includes(cur) ? null : cur));
+      showNotice(
+        removed.length === 1
+          ? `Не хватает места для «${catOf(removed[0])}»`
+          : "Не хватает места для части мебели"
+      );
+    }
+  }, [footprint, instances, sizes, commitPoses, showNotice]);
+
+  // «+» : ещё одна копия предмета (до MAX_COPIES)
+  const addCopy = (cat: string) => {
+    if (!baseStand) {
+      showNotice("В этой вкладке нет базового стенда");
+      return;
+    }
+    if (instances.filter((k) => catOf(k) === cat).length >= MAX_COPIES) {
+      showNotice(`Максимум ${MAX_COPIES} шт.`);
+      return;
+    }
+    const key = `${cat}#${++instSeq.current}`;
+    setInstances((prev) => [...prev, key]);
+    setSelectedId(key);
+  };
+
+  const removeKeys = (keys: string[]) => {
+    if (keys.length === 0) return;
+    setInstances((prev) => prev.filter((k) => !keys.includes(k)));
+    const next = { ...posesRef.current };
+    keys.forEach((k) => delete next[k]);
+    commitPoses(next);
+    setSelectedId((cur) => (cur && keys.includes(cur) ? null : cur));
+  };
+  // «−» : позиция целиком, со всеми копиями
+  const removeCategory = (cat: string) =>
+    removeKeys(instances.filter((k) => catOf(k) === cat));
+  // корзина на панели выбранного предмета: только эта копия
+  const removeInstance = (key: string) => removeKeys([key]);
+
+  const handleMeasured = useCallback(
+    (id: string, size: FurnitureSize, glow: boolean) => {
+      setSizes((prev) => ({ ...prev, [id]: size }));
+      if (glow) setHasGlow(true);
+    },
+    []
+  );
+
+  const handleFurnitureFail = useCallback(
+    (id: string) => {
+      const cat = catOf(id);
+      setInstances((prev) => prev.filter((x) => catOf(x) !== cat));
+      showNotice("Не удалось загрузить модель");
+    },
+    [showNotice]
+  );
+
+  const handleDrag = useCallback(
+    (id: string, targetX: number, targetZ: number) => {
+      const fp = footprintRef.current;
+      const pose = posesRef.current[id];
+      const size = sizesRef.current[id];
+      if (!fp || !pose || !size) return;
+      const res = moveWithSlide(
+        fp,
+        {
+          x: pose.x,
+          z: pose.z,
+          rot: rotFromIndex(pose.rotIdx),
+          hx: size.hx,
+          hz: size.hz,
+          ...hangOf(id),
+        },
+        targetX,
+        targetZ,
+        otherBoxes(id)
+      );
+      setBlockedId(res.blocked ? id : null);
+      commitPoses({ ...posesRef.current, [id]: { ...pose, x: res.x, z: res.z } });
+    },
+    // otherBoxes читает только ref'ы
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [commitPoses]
+  );
+
+  const handleDragEnd = useCallback(() => setBlockedId(null), []);
+
+  const rotateItem = (id: string, dir: number) => {
+    const fp = footprintRef.current;
+    const pose = posesRef.current[id];
+    const size = sizesRef.current[id];
+    if (!fp || !pose || !size) return;
+    const rotIdx = (pose.rotIdx + dir + ROT_STEPS) % ROT_STEPS;
+    const box: Box = {
+      x: pose.x,
+      z: pose.z,
+      rot: rotFromIndex(rotIdx),
+      hx: size.hx,
+      hz: size.hz,
+      ...hangOf(id),
+    };
+    const others = otherBoxes(id);
+    // Если после поворота предмет упирается в стену — чуть сдвигаем его
+    const spot = isFree(fp, box, others)
+      ? { x: pose.x, z: pose.z }
+      : findFreeSpot(fp, box, others, pose, 0.6);
+    if (!spot) {
+      setBlockedId(id);
+      setTimeout(() => setBlockedId((cur) => (cur === id ? null : cur)), 700);
+      showNotice("Здесь нет места для поворота — сдвиньте предмет");
+      return;
+    }
+    commitPoses({
+      ...posesRef.current,
+      [id]: { x: spot.x, z: spot.z, rotIdx },
+    });
+  };
+
+  // Клавиши: Q / E — повернуть, Delete — убрать, Esc — снять выделение
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!selectedId) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
+      const k = e.key.toLowerCase();
+      if (k === "q") rotateItem(selectedId, 1);
+      else if (k === "e") rotateItem(selectedId, -1);
+      else if (k === "delete" || k === "backspace") removeInstance(selectedId);
+      else if (k === "escape") setSelectedId(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // обработчики читают актуальные данные из ref'ов
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, instances, baseStand]);
+
+  const selectedItem = selectedId ? itemsById[catOf(selectedId)] : null;
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {};
+    instances.forEach((k) => {
+      c[catOf(k)] = (c[catOf(k)] ?? 0) + 1;
+    });
+    return c;
+  }, [instances]);
+  const activeCats = Object.keys(counts);
+  const hasPanel = furnitureItems.length > 0;
+
   useEffect(() => {
     const handleContextLost = () => setWebGLContextLost(true);
     window.addEventListener("webglcontextlost", handleContextLost, false);
     return () =>
       window.removeEventListener("webglcontextlost", handleContextLost);
   }, []);
+
+  // Заявка в WhatsApp: площадь, вкладка, выбранные слои и ссылка, по которой
+  // вы откроете ровно ту же конфигурацию.
+  const handleSendRequest = () => {
+    const params = new URLSearchParams();
+    if (activeType) params.set("tab", activeType);
+    activeCats.forEach((c) => params.append("layer", c));
+    instances.forEach((k) => {
+      const p = poses[k];
+      if (!p) return;
+      params.append(
+        "furn",
+        `${encodeURIComponent(catOf(k))}~${Math.round(p.x * 100)}~${Math.round(p.z * 100)}~${p.rotIdx}`
+      );
+    });
+    const link = `${window.location.origin}/build/${encodeURIComponent(area)}/?${params.toString()}`;
+
+    const lines = [
+      "Здравствуйте! Хочу заказать выставочный стенд.",
+      "",
+      `Площадь: ${area}`,
+      activeType ? `Вариант: ${activeType}` : "",
+      activeCats.length > 0
+        ? `Опции: ${activeCats
+            .map((c) => (counts[c] > 1 ? `${c} × ${counts[c]}` : c))
+            .join(", ")}`
+        : "Опции: без дополнительных",
+      "",
+      `Моя конфигурация: ${link}`,
+    ].filter((l, i, arr) => !(l === "" && arr[i - 1] === ""));
+
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   const handleRetry = () => {
     setWebGLContextLost(false);
@@ -416,95 +888,18 @@ export default function BuildStandViewer({ area }: { area: string }) {
         )}
       </div>
 
-      {/* Sidebar toggle button */}
-      {addonCategories.length > 0 && !sidebarOpen && (
-        <button
-          onClick={() => setSidebarOpen(true)}
-          className="absolute right-3 bottom-3 md:bottom-auto md:top-1/2 md:-translate-y-1/2 md:right-4 z-20 p-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white"
-        >
-          <PanelRightOpen className="h-5 w-5" />
-        </button>
-      )}
-
-      {/* Category sidebar — desktop: right panel */}
-      {addonCategories.length > 0 && (
-        <>
-          {/* Desktop sidebar */}
-          <div
-            className={`hidden md:flex absolute right-0 top-0 bottom-0 z-20 flex-col bg-black/90 backdrop-blur-sm border-l border-gray-800 transition-transform duration-300 w-[200px] ${
-              sidebarOpen ? "translate-x-0" : "translate-x-full"
-            }`}
-          >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-800">
-              <span className="text-sm font-semibold text-gray-300">
-                Options
-              </span>
-              <button
-                onClick={() => setSidebarOpen(false)}
-                className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
-              >
-                <PanelRightClose className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex flex-col gap-1 p-3 overflow-y-auto flex-1">
-              {addonCategories.map((category) => {
-                const isActive = activeCategories.includes(category);
-                return (
-                  <button
-                    key={category}
-                    onClick={() => handleCategoryToggle(category)}
-                    className={`px-3 py-2.5 rounded-lg text-sm font-medium transition-all text-left ${
-                      isActive
-                        ? "bg-white text-black"
-                        : "text-gray-400 hover:text-white hover:bg-white/10"
-                    }`}
-                  >
-                    {category}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Mobile bottom sheet */}
-          <div
-            className={`md:hidden fixed left-0 right-0 bottom-0 z-30 bg-black/95 backdrop-blur-sm border-t border-gray-800 transition-transform duration-300 ${
-              sidebarOpen ? "translate-y-0" : "translate-y-full"
-            }`}
-            style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
-          >
-            <div className="flex items-center justify-between px-4 py-2 border-b border-gray-800">
-              <span className="text-xs font-semibold text-gray-300">
-                Options
-              </span>
-              <button
-                onClick={() => setSidebarOpen(false)}
-                className="p-1 hover:bg-white/10 rounded text-gray-400 hover:text-white"
-              >
-                <PanelRightClose className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex gap-1 p-2 overflow-x-auto">
-              {addonCategories.map((category) => {
-                const isActive = activeCategories.includes(category);
-                return (
-                  <button
-                    key={category}
-                    onClick={() => handleCategoryToggle(category)}
-                    className={`px-3 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap ${
-                      isActive
-                        ? "bg-white text-black"
-                        : "text-gray-400 hover:text-white hover:bg-white/10"
-                    }`}
-                  >
-                    {category}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </>
-      )}
+      <BuildSidePanel
+        open={sidebarOpen}
+        onOpenChange={setSidebarOpen}
+        items={furnitureItems}
+        counts={counts}
+        loadingIds={activeCats.filter((c) =>
+          instances.some((k) => catOf(k) === c && !poses[k])
+        )}
+        max={MAX_COPIES}
+        onAdd={addCopy}
+        onRemoveAll={removeCategory}
+      />
 
       {/* Empty state */}
       {!hasAnything && !isLoading && <EmptyStandPlaceholder />}
@@ -525,6 +920,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             // (см. BloomEffect) — ограничиваем dpr, иначе на retina-экранах
             // вращение/зум заметно лагают.
             dpr={hasGlow ? 1 : [1, 2]}
+            onPointerMissed={() => setSelectedId(null)}
             gl={{
               antialias: true,
               // PBR Neutral (Khronos) вместо ACES Filmic — менее контрастно/
@@ -547,7 +943,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
               near={0.1}
               far={200}
             />
-            <StudioFloor />
+            <StudioFloor y={groundMinY * modelScale + modelPosition[1]} />
             <Suspense>
               <SceneLighting />
               <Environment
@@ -561,6 +957,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
                   <BuildModel
                     key={baseStand.id}
                     isBase
+                    standId={baseStand.id}
                     url={baseStand.model_file_path}
                     scale={modelScale}
                     position={modelPosition}
@@ -568,21 +965,28 @@ export default function BuildStandViewer({ area }: { area: string }) {
                   />
                 </ModelErrorBoundary>
               )}
-              {/* Addon layers — preloaded, toggled via visible prop */}
-              {stands
-                .filter((s) => s.stand_category.toUpperCase() !== BASE_CATEGORY)
-                .map((stand) => (
-                  <ModelErrorBoundary key={`eb-${stand.id}`}>
-                    <BuildModel
-                      key={stand.id}
-                      url={stand.model_file_path}
-                      scale={modelScale}
-                      position={modelPosition}
-                      onLoad={handleModelLoad}
-                      visible={activeCategories.includes(stand.stand_category)}
+              {/* Мебель и опции: та же система координат, что у базы */}
+              <group scale={modelScale} position={modelPosition}>
+                {instances.map((id) => {
+                  const item = itemsById[catOf(id)];
+                  if (!item) return null;
+                  return (
+                    <PlacedFurniture
+                      key={id}
+                      id={id}
+                      urls={item.urls}
+                      pose={poses[id] ?? null}
+                      selected={selectedId === id}
+                      blocked={blockedId === id}
+                      onMeasured={handleMeasured}
+                      onSelect={setSelectedId}
+                      onDrag={handleDrag}
+                      onDragEnd={handleDragEnd}
+                      onFail={handleFurnitureFail}
                     />
-                  </ModelErrorBoundary>
-                ))}
+                  );
+                })}
+              </group>
               <SceneControls />
               {hasGlow && <BloomEffect />}
             </Suspense>
@@ -590,19 +994,86 @@ export default function BuildStandViewer({ area }: { area: string }) {
         </div>
       )}
 
-      {/* Stand info at bottom — hide on mobile when sidebar open */}
+      {/* Подсказка (например, «не хватает места») */}
+      {notice && (
+        <div
+          data-testid="notice"
+          className="absolute left-1/2 top-24 z-30 max-w-[90vw] -translate-x-1/2 rounded-lg border border-amber-500/50 bg-black/90 px-4 py-2 text-sm text-amber-200 shadow-lg md:top-20"
+        >
+          {notice}
+        </div>
+      )}
+
+      {/* Панель выбранного предмета: поворот на 30° и удаление */}
+      {selectedItem && selectedId && poses[selectedId] && (
+        <div
+          data-testid="furniture-toolbar"
+          className={`absolute bottom-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-gray-700 bg-black/85 px-2 py-1.5 text-white backdrop-blur-sm ${
+            sidebarOpen && hasPanel ? "max-md:bottom-[17rem]" : ""
+          }`}
+        >
+          <span className="max-w-[140px] truncate px-2 text-xs text-gray-300">
+            {selectedItem.name}
+          </span>
+          <button
+            type="button"
+            data-testid="rotate-left"
+            onClick={() => rotateItem(selectedId, 1)}
+            className="rounded-full p-2 hover:bg-white/10"
+            title="Повернуть на 30° против часовой (Q)"
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            data-testid="rotate-right"
+            onClick={() => rotateItem(selectedId, -1)}
+            className="rounded-full p-2 hover:bg-white/10"
+            title="Повернуть на 30° по часовой (E)"
+          >
+            <RotateCw className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            data-testid="remove-furniture"
+            onClick={() => removeInstance(selectedId!)}
+            className="rounded-full p-2 text-red-300 hover:bg-red-500/20"
+            title="Убрать со стенда (Delete)"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Кнопка заявки в WhatsApp */}
+      {hasAnything && !showFallback && (
+        <button
+          data-testid="send-request"
+          onClick={handleSendRequest}
+          className={`absolute left-1/2 -translate-x-1/2 bottom-4 z-40 flex items-center gap-2 px-4 py-2.5 md:px-5 md:py-3 bg-[#25D366] hover:bg-[#1ebe5b] text-black font-semibold text-sm md:text-base rounded-full shadow-lg transition-colors ${
+            sidebarOpen && hasPanel ? "max-md:bottom-[13rem]" : ""
+          }`}
+        >
+          <MessageCircle className="h-4 w-4 md:h-5 md:w-5" />
+          Отправить заявку
+        </button>
+      )}
+
+      {/* Stand info at bottom — on mobile hidden (area and tab are already in the top bar) */}
       {hasAnything && (
         <div
           className={`absolute bottom-4 left-4 z-10 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg px-3 py-2 md:px-4 md:py-3 ${
-            sidebarOpen ? "hidden md:block" : ""
+            "hidden md:block"
           }`}
         >
           <p className="text-white font-medium text-xs md:text-base">
             {activeType} · {area}
           </p>
-          {activeCategories.length > 0 && (
+          {activeCats.length > 0 && (
             <p className="text-gray-400 text-xs md:text-sm">
-              {activeCategories.join(" + ")}
+              {activeCats
+                .map((c) => (counts[c] > 1 ? `${c} × ${counts[c]}` : c))
+                .join(" + ")}
             </p>
           )}
         </div>
