@@ -11,6 +11,7 @@
 // внутри пола стенда, не задевает занятые клетки и не пересекает другую мебель.
 
 export const CELL = 0.05 // размер клетки карты, м
+export const TUCK = 0.2 // насколько стул может заходить под стол, м
 export const CLEARANCE = 0.03 // зазор между предметами и до стен, м
 export const ROT_STEP = Math.PI / 6 // шаг поворота: 30°
 export const ROT_STEPS = 12
@@ -34,6 +35,9 @@ export interface Footprint {
   nx: number
   nz: number
   blocked: Uint8Array
+  // Клетки ковра стенда (если в базе найден ковёр). Мебель можно ставить
+  // только на ковёр; без него действует общая граница сцены.
+  carpet?: Uint8Array
 }
 
 // Повёрнутый прямоугольник мебели. rot — угол вокруг оси Y, как у three.js
@@ -51,6 +55,11 @@ export interface Box {
   // достаточной ширины, а предметы на полу ему не мешают.
   hang?: boolean
   wall?: Uint8Array
+  // С какой стороны тонкой оси (в локальных координатах предмета, -1 или +1)
+  // у навесного предмета стена. Определяется по тому, как он стоит в файле.
+  back?: 1 | -1
+  /** стул/стол: стул можно немного задвинуть под стол */
+  k?: 'chair' | 'table'
 }
 
 export function rotFromIndex(i: number): number {
@@ -112,6 +121,23 @@ export function buildBandMap(
   const blocked = new Uint8Array(fp.nx * fp.nz)
   markBand(tris, blocked, fp.ox, fp.oz, fp.nx, fp.nz, yFrom, yTo)
   return blocked
+}
+
+/** Добавляет в карту пола ковёр: треугольники ковра растеризуются на ту же сетку. */
+export function withCarpet(fp: Footprint, carpetTris: Float32Array | number[]): Footprint {
+  const carpet = new Uint8Array(fp.nx * fp.nz)
+  markBand(carpetTris, carpet, fp.ox, fp.oz, fp.nx, fp.nz, -1e9, 1e9)
+  let n = 0
+  for (const v of carpet) n += v
+  return n > 0 ? { ...fp, carpet } : fp
+}
+
+function onCarpet(fp: Footprint, px: number, pz: number): boolean {
+  if (!fp.carpet) return true
+  const ix = Math.floor((px - fp.ox) / CELL)
+  const iz = Math.floor((pz - fp.oz) / CELL)
+  if (ix < 0 || ix >= fp.nx || iz < 0 || iz >= fp.nz) return false
+  return fp.carpet[iz * fp.nx + ix] === 1
 }
 
 // ---------------------------------------------------------------- footprint
@@ -262,10 +288,20 @@ function overlapBoxes(a: Box, b: Box, gap: number): boolean {
 }
 
 /** Можно ли поставить предмет: внутри пола, не в стене, не на другом предмете. */
-export function isFree(fp: Footprint, box: Box, others: Box[] = []): boolean {
+/**
+ * lenient: «место из Archicad». Предмет, который вы поставили у самой стены в
+ * проекте, считается стоящим правильно: зазор до стен не требуем (стену можно
+ * задевать на пару сантиметров). Ковёр и другие предметы проверяются так же.
+ */
+export function isFree(
+  fp: Footprint,
+  box: Box,
+  others: Box[] = [],
+  lenient = false
+): boolean {
   const pts = corners(box)
   const { bounds } = fp
-  const margin = box.hang ? 0 : CLEARANCE
+  const margin = box.hang || lenient ? 0 : CLEARANCE
   for (const [px, pz] of pts) {
     if (
       px < bounds.minX + margin ||
@@ -276,8 +312,13 @@ export function isFree(fp: Footprint, box: Box, others: Box[] = []): boolean {
       return false
   }
 
+  // Только в пределах ковра стенда
+  if (fp.carpet && !box.hang) {
+    for (const [px, pz] of pts) if (!onCarpet(fp, px, pz)) return false
+  }
+
   const map = box.hang && box.wall ? box.wall : fp.blocked
-  const inflate = box.hang ? 0 : CLEARANCE + CELL * 0.5
+  const inflate = box.hang ? 0 : lenient ? -0.03 : CLEARANCE + CELL * 0.5
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
   for (const [px, pz] of pts) {
     if (px < x0) x0 = px
@@ -306,9 +347,22 @@ export function isFree(fp: Footprint, box: Box, others: Box[] = []): boolean {
         return false
     }
   }
+  if (fp.carpet && !box.hang) {
+    for (let iz = cz0; iz <= cz1; iz++) {
+      for (let ix = cx0; ix <= cx1; ix++) {
+        if (fp.carpet[iz * fp.nx + ix]) continue
+        const dx = fp.ox + (ix + 0.5) * CELL - box.x
+        const dz = fp.oz + (iz + 0.5) * CELL - box.z
+        const lx = dx * c - dz * s
+        const lz = dx * s + dz * c
+        if (Math.abs(lx) <= box.hx - CELL * 0.5 && Math.abs(lz) <= box.hz - CELL * 0.5)
+          return false
+      }
+    }
+  }
 
-  // Навесной предмет: тонкой стороной (спиной) должен прилегать к стене
-  // по всей ширине (допускаем небольшие щели, например у двери)
+  // Навесной предмет: тонкой стороной (спиной) прилегает к стене по всей ширине,
+  // сам висит внутри стенда (над ковром) и не дальше нескольких сантиметров от стены
   if (box.hang) {
     if (!box.wall) return false
     if (!hasWallBehind(fp, box)) return false
@@ -316,9 +370,31 @@ export function isFree(fp: Footprint, box: Box, others: Box[] = []): boolean {
 
   for (const o of others) {
     if (!!o.hang !== !!box.hang) continue // навесное и напольное друг другу не мешают
-    if (overlapBoxes(box, o, CLEARANCE)) return false
+    if (box.hang) {
+      // На одной стене — один навесной предмет
+      if (sameWall(box, o)) return false
+    }
+    // стул можно придвинуть к столу: сиденье заходит под столешницу
+    const tuck = box.k && o.k && box.k !== o.k
+    if (overlapBoxes(box, o, tuck ? -TUCK : CLEARANCE)) return false
   }
   return true
+}
+
+// Нормаль стены у навесного предмета (мировая): тонкая локальная ось, повёрнутая на rot
+function wallNormal(b: Box): [number, number] {
+  const c = Math.cos(b.rot)
+  const s = Math.sin(b.rot)
+  return b.hx <= b.hz ? [c, -s] : [s, c]
+}
+
+/** Висят ли два навесных предмета на одной стене (параллельны и в одной плоскости). */
+function sameWall(a: Box, b: Box): boolean {
+  const [ax, az] = wallNormal(a)
+  const [bx, bz] = wallNormal(b)
+  if (Math.abs(ax * bx + az * bz) < 0.9) return false
+  const d = Math.abs((a.x - b.x) * ax + (a.z - b.z) * az)
+  return d < 0.3
 }
 
 /** Есть ли стена вплотную за тонкой стороной навесного предмета по всей его ширине. */
@@ -340,12 +416,32 @@ function hasWallBehind(fp: Footprint, box: Box): boolean {
     return wall[iz * fp.nx + ix] === 1
   }
   const samples = Math.max(3, Math.ceil((span * 2) / CELL))
-  for (const side of [-1, 1]) {
+  // сам предмет не должен висеть над краем ковра (то есть снаружи стенда)
+  for (let k = 0; k < samples; k++) {
+    const t = -span + ((k + 0.5) / samples) * span * 2
+    const [px, pz] = thinX ? toWorld(0, t) : toWorld(t, 0)
+    if (!onCarpet(fp, px, pz)) return false
+  }
+  const sides: (1 | -1)[] = box.back ? [box.back] : [-1, 1]
+  for (const side of sides) {
+    // лицевая сторона должна быть свободной: предмет не «внутри» стены и не лицом к ней
+    let frontBlocked = 0
+    for (let k = 0; k < samples; k++) {
+      const t = -span + ((k + 0.5) / samples) * span * 2
+      let bad = false
+      for (const d of [0.02, 0.07, 0.12]) {
+        const off = -side * (half + d)
+        const [px, pz] = thinX ? toWorld(off, t) : toWorld(t, off)
+        if (cellAt(px, pz) || !onCarpet(fp, px, pz)) bad = true
+      }
+      if (bad) frontBlocked++
+    }
+    if (frontBlocked / samples > 0.1) continue
     let hit = 0
     for (let k = 0; k < samples; k++) {
       const t = -span + ((k + 0.5) / samples) * span * 2
       let ok = false
-      for (const d of [0, 0.03, 0.06, 0.09]) {
+      for (const d of [0, 0.02, 0.04, 0.06]) {
         const off = side * (half + d)
         const [px, pz] = thinX ? toWorld(off, t) : toWorld(t, off)
         if (cellAt(px, pz)) {
@@ -355,9 +451,75 @@ function hasWallBehind(fp: Footprint, box: Box): boolean {
       }
       if (ok) hit++
     }
-    if (hit / samples >= 0.85) return true
+    if (hit / samples >= 0.96) return true
   }
   return false
+}
+
+/**
+ * Сторона навесного предмета, обращённая к стене в файле (как вы его повесили в
+ * Archicad): смотрим, с какой стороны тонкой оси рядом с ним есть стена.
+ */
+export function detectBack(fp: Footprint, box: Box): 1 | -1 {
+  const wall = box.wall
+  if (!wall) return 1
+  const thinX = box.hx <= box.hz
+  const half = thinX ? box.hx : box.hz
+  const span = thinX ? box.hz : box.hx
+  const c = Math.cos(box.rot)
+  const s = Math.sin(box.rot)
+  const score = (side: 1 | -1) => {
+    let n = 0
+    const samples = Math.max(3, Math.ceil((span * 2) / CELL))
+    for (let k = 0; k < samples; k++) {
+      const t = -span + ((k + 0.5) / samples) * span * 2
+      for (const d of [0, 0.03, 0.06, 0.1, 0.15]) {
+        const off = side * (half + d)
+        const [lx, lz] = thinX ? [off, t] : [t, off]
+        const px = box.x + lx * c + lz * s
+        const pz = box.z - lx * s + lz * c
+        const ix = Math.floor((px - fp.ox) / CELL)
+        const iz = Math.floor((pz - fp.oz) / CELL)
+        if (ix >= 0 && ix < fp.nx && iz >= 0 && iz < fp.nz && wall[iz * fp.nx + ix]) {
+          n++
+          break
+        }
+      }
+    }
+    return n
+  }
+  return score(1) >= score(-1) ? 1 : -1
+}
+
+/**
+ * Свободное место для навесного предмета на любой из четырёх стен: перебираем
+ * повороты через 90° и берём ближайшее к желаемой точке.
+ */
+export function findHangSpot(
+  fp: Footprint,
+  box: Box,
+  baseRotIdx: number,
+  others: Box[],
+  prefer: { x: number; z: number },
+  maxRadius: number,
+  rotates = true
+): { x: number; z: number; rotIdx: number } | null {
+  let best: { x: number; z: number; rotIdx: number; d: number } | null = null
+  const steps = rotates ? [0, 3, 6, 9] : [0]
+  for (const st of steps) {
+    const rotIdx = (baseRotIdx + st) % ROT_STEPS
+    const spot = findFreeSpot(
+      fp,
+      { ...box, rot: rotFromIndex(rotIdx) },
+      others,
+      prefer,
+      best ? Math.min(maxRadius, best.d) : maxRadius
+    )
+    if (!spot) continue
+    const d = Math.hypot(spot.x - prefer.x, spot.z - prefer.z)
+    if (!best || d < best.d) best = { ...spot, rotIdx, d }
+  }
+  return best ? { x: best.x, z: best.z, rotIdx: best.rotIdx } : null
 }
 
 /** Ближайшее свободное место к желаемой точке (по кольцам вокруг неё). */

@@ -43,11 +43,23 @@ import PlacedFurniture, {
   type Pose,
   type FurnitureSize,
 } from "./three/placed-furniture";
-import { extractTriangles } from "@/lib/furniture/extract-triangles";
+import {
+  extractCarpetTriangles,
+  extractTriangles,
+} from "@/lib/furniture/extract-triangles";
+import {
+  displayName,
+  furnitureKind,
+  sortFurnitureNames,
+} from "@/lib/furniture/catalog";
+import { slotPoses } from "@/lib/furniture/slots";
 import {
   buildFootprint,
   buildBandMap,
+  detectBack,
   findFreeSpot,
+  findHangSpot,
+  withCarpet,
   isFree,
   moveWithSlide,
   rotFromIndex,
@@ -273,6 +285,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const sizesRef = useRef<Record<string, FurnitureSize>>({});
   const footprintRef = useRef<Footprint | null>(null);
   const trisRef = useRef<Map<string, Float32Array>>(new Map());
+  const carpetRef = useRef<Map<string, Float32Array | null>>(new Map());
+  // Предметы, стоящие на месте «из файла» (как в Archicad). Такие предметы
+  // разных видов (стул и стол) между собой не конфликтуют: вы поставили их рядом.
+  const approvedRef = useRef<Set<string>>(new Set());
   const pendingRef = useRef<Map<string, Pose>>(new Map()); // ключ экземпляра -> поза из ссылки
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   sizesRef.current = sizes;
@@ -315,11 +331,11 @@ export default function BuildStandViewer({ area }: { area: string }) {
   // Если в категории несколько файлов, они двигаются вместе как один предмет.
   const furnitureItems = useMemo<PanelItem[]>(
     () =>
-      addonCategories.map((cat) => {
+      sortFurnitureNames(addonCategories).map((cat) => {
         const tpls = stands.filter((s) => s.stand_category === cat);
         return {
           id: cat,
-          name: cat,
+          name: displayName(cat),
           thumbnail: tpls.find((t) => t.thumbnail_path)?.thumbnail_path ?? null,
           urls: tpls.map((t) => t.model_file_path),
         };
@@ -445,6 +461,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
         try {
           const tris = extractTriangles(scene);
           trisRef.current.set(standId, tris);
+          carpetRef.current.set(standId, extractCarpetTriangles(scene));
           // Самая нижняя точка базы: пол сцены опускаем до неё
           let minY = Infinity;
           for (let i = 1; i < tris.length; i += 3) if (tris[i] < minY) minY = tris[i];
@@ -503,12 +520,20 @@ export default function BuildStandViewer({ area }: { area: string }) {
     fp: null,
     maps: new Map(),
   });
-  const hangOf = (id: string): { hang?: boolean; wall?: Uint8Array } => {
+  const backCacheRef = useRef<{ fp: Footprint | null; map: Map<string, 1 | -1> }>({
+    fp: null,
+    map: new Map(),
+  });
+  const hangOf = (
+    id: string
+  ): { hang?: boolean; wall?: Uint8Array; back?: 1 | -1; k?: "chair" | "table" } => {
     const fp = footprintRef.current;
     const size = sizesRef.current[id];
     const bid = baseStand?.id;
-    if (!fp || !size || !bid) return {};
-    if (size.minY - fp.floorY < 0.6) return {};
+    const kind = furnitureKind(catOf(id));
+    const k = kind === "chair" || kind === "table" ? kind : undefined;
+    if (!fp || !size || !bid) return { k };
+    if (size.minY - fp.floorY < 0.6) return { k };
     const tris = trisRef.current.get(bid);
     if (!tris) return {};
     if (wallCacheRef.current.fp !== fp) wallCacheRef.current = { fp, maps: new Map() };
@@ -518,7 +543,23 @@ export default function BuildStandViewer({ area }: { area: string }) {
       wall = buildBandMap(tris, fp, size.minY + 0.05, size.minY + Math.max(0.1, size.height - 0.05));
       wallCacheRef.current.maps.set(key, wall);
     }
-    return { hang: true, wall };
+    // С какой стороны у телевизора стена, берём из того, как он висит в файле
+    if (backCacheRef.current.fp !== fp) backCacheRef.current = { fp, map: new Map() };
+    const bkey = `${size.cx.toFixed(3)}|${size.cz.toFixed(3)}|${size.hx.toFixed(3)}|${size.hz.toFixed(3)}`;
+    let back = backCacheRef.current.map.get(bkey);
+    if (!back) {
+      back = detectBack(fp, {
+        x: size.cx,
+        z: size.cz,
+        rot: 0,
+        hx: size.hx,
+        hz: size.hz,
+        hang: true,
+        wall,
+      });
+      backCacheRef.current.map.set(bkey, back);
+    }
+    return { hang: true, wall, back };
   };
 
   // Прямоугольники всех поставленных предметов (кроме exceptId)
@@ -553,12 +594,16 @@ export default function BuildStandViewer({ area }: { area: string }) {
     }
     const base = trisRef.current.get(baseStandId);
     if (!base) return; // база ещё грузится — карта появится после загрузки
-    setFootprint(buildFootprint(base));
+    const fp0 = buildFootprint(base);
+    const carpet = carpetRef.current.get(baseStandId);
+    setFootprint(fp0 && carpet ? withCarpet(fp0, carpet) : fp0);
   }, [baseStandId, trisVersion]);
 
   // Ставит новые предметы и проверяет стоящие. Новый предмет появляется на том
   // месте, где он стоит в самом файле (как вы его поставили в Archicad); если
-  // там занято — на ближайшем свободном.
+  // там занято — на ближайшем свободном. Несколько копий предмета (например,
+  // стулья) встают на места, заданные в файле (4 стула вокруг стола).
+  // Телевизор (навесной предмет) всегда ищет стену: одна стена — один телевизор.
   useEffect(() => {
     const fp = footprint;
     if (!fp) return;
@@ -574,9 +619,19 @@ export default function BuildStandViewer({ area }: { area: string }) {
       hz: sizes[id].hz,
       ...hangOf(id),
     });
-    const othersOf = (id: string): Box[] =>
+    const othersOf = (id: string, approvedMode = false): Box[] =>
       instances
-        .filter((o) => o !== id && next[o] && sizes[o])
+        .filter(
+          (o) =>
+            o !== id &&
+            next[o] &&
+            sizes[o] &&
+            !(
+              approvedMode &&
+              approvedRef.current.has(o) &&
+              furnitureKind(catOf(o)) !== furnitureKind(catOf(id))
+            )
+        )
         .map((o) => boxOf(o, next[o]));
 
     for (const id of instances) {
@@ -585,10 +640,21 @@ export default function BuildStandViewer({ area }: { area: string }) {
       const cur = next[id];
       if (cur) {
         const others = othersOf(id);
-        if (isFree(fp, boxOf(id, cur), others)) continue;
-        const spot = findFreeSpot(fp, boxOf(id, cur), others, cur, 2);
+        const curBox = boxOf(id, cur);
+        // «Места из Archicad» (у самой стены) считаются верными, поэтому
+        // стоящие предметы проверяем без зазора до стен.
+        const approved = approvedRef.current.has(id);
+        if (isFree(fp, curBox, approved ? othersOf(id, true) : others, true)) continue;
+        approvedRef.current.delete(id);
+        const spot = curBox.hang
+          ? findHangSpot(fp, curBox, cur.rotIdx, others, cur, 3)
+          : findFreeSpot(fp, curBox, others, cur, 2);
         if (spot) {
-          next[id] = { ...cur, x: spot.x, z: spot.z };
+          next[id] = {
+            x: spot.x,
+            z: spot.z,
+            rotIdx: "rotIdx" in spot ? (spot as { rotIdx: number }).rotIdx : cur.rotIdx,
+          };
         } else {
           delete next[id];
           removed.push(id);
@@ -608,23 +674,49 @@ export default function BuildStandViewer({ area }: { area: string }) {
           ...hangOf(id),
         };
         const others = othersOf(id);
-        let spot: { x: number; z: number } | null = isFree(fp, probe, others)
-          ? { x: home.x, z: home.z }
-          : null;
+        const homeOthers = othersOf(id, true);
+        let spot: { x: number; z: number; rotIdx: number } | null = null;
+        let atHome = false;
+
+        // 1) места из файла для нескольких копий (стулья вокруг стола)
+        if (!pending && !probe.hang && size.slots && size.slots.length > 1) {
+          for (const sl of slotPoses(size.cx, size.cz, size.slots)) {
+            const c = { ...probe, x: sl.x, z: sl.z, rot: rotFromIndex(sl.rotIdx) };
+            if (isFree(fp, c, homeOthers, true)) {
+              spot = { x: sl.x, z: sl.z, rotIdx: sl.rotIdx };
+              atHome = true;
+              break;
+            }
+          }
+        }
+        // 2) место из файла (или из ссылки)
+        if (!spot && isFree(fp, probe, homeOthers, true)) {
+          spot = { x: home.x, z: home.z, rotIdx };
+          atHome = !pending;
+        }
         // Координаты в ссылке округлены до см — пробуем соседние точки,
         // чтобы предмет у стены не «отскакивал» на 10 см
         for (let d = 1; !spot && pending && d <= 3; d++) {
           for (const [dx, dz] of [[d, 0], [-d, 0], [0, d], [0, -d], [d, d], [-d, -d], [d, -d], [-d, d]]) {
             const c = { ...probe, x: home.x + dx / 100, z: home.z + dz / 100 };
-            if (isFree(fp, c, others)) {
-              spot = { x: c.x, z: c.z };
+            if (isFree(fp, c, others, true)) {
+              spot = { x: c.x, z: c.z, rotIdx };
               break;
             }
           }
         }
-        if (!spot) spot = findFreeSpot(fp, probe, others, home);
+        // 3) ближайшее свободное (телевизору — ближайшая свободная стена)
+        if (!spot) {
+          if (probe.hang) {
+            spot = findHangSpot(fp, probe, rotIdx, others, home, 8);
+          } else {
+            const f = findFreeSpot(fp, probe, others, home);
+            if (f) spot = { x: f.x, z: f.z, rotIdx };
+          }
+        }
         if (spot) {
-          next[id] = { x: spot.x, z: spot.z, rotIdx };
+          next[id] = { x: spot.x, z: spot.z, rotIdx: spot.rotIdx };
+          if (atHome) approvedRef.current.add(id);
           changed = true;
         } else {
           removed.push(id);
@@ -636,10 +728,13 @@ export default function BuildStandViewer({ area }: { area: string }) {
     if (removed.length > 0) {
       setInstances((prev) => prev.filter((id) => !removed.includes(id)));
       setSelectedId((cur) => (cur && removed.includes(cur) ? null : cur));
+      const first = removed[0];
       showNotice(
-        removed.length === 1
-          ? `Не хватает места для «${catOf(removed[0])}»`
-          : "Не хватает места для части мебели"
+        removed.length > 1
+          ? "Не хватает места для части мебели"
+          : furnitureKind(catOf(first)) === "tv"
+            ? "Нет свободной стены подходящей ширины для телевизора"
+            : `Не хватает места для «${displayName(catOf(first))}»`
       );
     }
   }, [footprint, instances, sizes, commitPoses, showNotice]);
@@ -696,16 +791,37 @@ export default function BuildStandViewer({ area }: { area: string }) {
       const pose = posesRef.current[id];
       const size = sizesRef.current[id];
       if (!fp || !pose || !size) return;
+      approvedRef.current.delete(id);
+      const dragBox: Box = {
+        x: pose.x,
+        z: pose.z,
+        rot: rotFromIndex(pose.rotIdx),
+        hx: size.hx,
+        hz: size.hz,
+        ...hangOf(id),
+      };
+      if (dragBox.hang) {
+        // Телевизор: ближайшее к курсору место на любой свободной стене
+        const spot = findHangSpot(
+          fp,
+          dragBox,
+          pose.rotIdx,
+          otherBoxes(id),
+          { x: targetX, z: targetZ },
+          0.8
+        );
+        setBlockedId(spot ? null : id);
+        if (spot) {
+          commitPoses({
+            ...posesRef.current,
+            [id]: { x: spot.x, z: spot.z, rotIdx: spot.rotIdx },
+          });
+        }
+        return;
+      }
       const res = moveWithSlide(
         fp,
-        {
-          x: pose.x,
-          z: pose.z,
-          rot: rotFromIndex(pose.rotIdx),
-          hx: size.hx,
-          hz: size.hz,
-          ...hangOf(id),
-        },
+        dragBox,
         targetX,
         targetZ,
         otherBoxes(id)
@@ -725,6 +841,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     const pose = posesRef.current[id];
     const size = sizesRef.current[id];
     if (!fp || !pose || !size) return;
+    approvedRef.current.delete(id);
     const rotIdx = (pose.rotIdx + dir + ROT_STEPS) % ROT_STEPS;
     const box: Box = {
       x: pose.x,
@@ -735,6 +852,30 @@ export default function BuildStandViewer({ area }: { area: string }) {
       ...hangOf(id),
     };
     const others = otherBoxes(id);
+    if (box.hang) {
+      // Телевизор поворачивается на 90°: переходит на ближайшую свободную стену
+      const turn = (pose.rotIdx + dir * 3 + ROT_STEPS) % ROT_STEPS;
+      const w = findHangSpot(
+        fp,
+        { ...box, rot: rotFromIndex(turn) },
+        turn,
+        others,
+        pose,
+        6,
+        false
+      );
+      if (!w) {
+        setBlockedId(id);
+        setTimeout(() => setBlockedId((cur) => (cur === id ? null : cur)), 700);
+        showNotice("Нет свободной стены подходящей ширины");
+        return;
+      }
+      commitPoses({
+        ...posesRef.current,
+        [id]: { x: w.x, z: w.z, rotIdx: w.rotIdx },
+      });
+      return;
+    }
     // Если после поворота предмет упирается в стену — чуть сдвигаем его
     const spot = isFree(fp, box, others)
       ? { x: pose.x, z: pose.z }

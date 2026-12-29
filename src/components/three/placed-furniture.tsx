@@ -14,6 +14,11 @@ import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { enhanceModelMaterials } from "@/lib/three/enhance-model-materials";
 import { rotFromIndex } from "@/lib/furniture/placement";
+import { furnitureKind } from "@/lib/furniture/catalog";
+
+// Поле предмета (для столкновений и рамки) чуть меньше габарита модели:
+// у стульев в габарит попадают разваленные ножки и спинка
+const FIELD_SCALE: Record<string, number> = { chair: 0.78, stool: 0.85, table: 0.92 };
 
 // Положение предмета: x, z — центр на полу (в единицах модели), rotIdx — поворот
 // вокруг центра в шагах по 30°.
@@ -32,6 +37,9 @@ export interface FurnitureSize {
   cx: number; // исходный центр в плане
   cz: number;
   minY: number; // высота основания предмета
+  // Места «как в Archicad» для нескольких копий (например, 4 стула вокруг стола):
+  // положение исходной точки и поворот в градусах. Читаются из файла (asset.extras).
+  slots?: { x: number; z: number; yaw: number }[];
 }
 
 interface Props {
@@ -145,16 +153,36 @@ function FurnitureModel({
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     wrapper.position.set(-center.x, 0, -center.z);
+    const fieldScale = FIELD_SCALE[furnitureKind(id.slice(0, id.lastIndexOf("#")))] ?? 1;
+    let slots: FurnitureSize["slots"];
+    try {
+      const raw = (
+        gltfs[0] as unknown as {
+          asset?: { extras?: { furnitureSlots?: unknown } };
+        }
+      )?.asset?.extras?.furnitureSlots;
+      if (Array.isArray(raw)) {
+        const ok = raw.filter(
+          (r) =>
+            r &&
+            isFinite(Number(r.x)) &&
+            isFinite(Number(r.z)) &&
+            isFinite(Number(r.yaw))
+        ) as { x: number; z: number; yaw: number }[];
+        if (ok.length > 0) slots = ok;
+      }
+    } catch {}
     return {
       wrapper,
       hasGlow,
       size: {
-        hx: size.x / 2,
-        hz: size.z / 2,
+        hx: (size.x / 2) * fieldScale,
+        hz: (size.z / 2) * fieldScale,
         height: size.y,
         cx: center.x,
         cz: center.z,
         minY: box.min.y,
+        slots,
       } as FurnitureSize,
     };
     // gltfs для одного набора адресов берутся из кэша и не меняются

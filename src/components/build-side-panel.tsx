@@ -1,8 +1,8 @@
 "use client";
 
 import { useGLTF } from "@react-three/drei";
+import FurnitureIcon from "./furniture-icon";
 import {
-  Armchair,
   Loader2,
   Minus,
   Plus,
@@ -73,7 +73,7 @@ function Tile({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-gray-600">
-            <Armchair className="h-8 w-8" />
+            <FurnitureIcon name={item.id} className="h-10 w-10" />
           </div>
         )}
         {active && loading && (
