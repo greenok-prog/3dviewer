@@ -83,7 +83,14 @@ function Tile({
         )}
       </div>
       <span
-        className={`truncate px-1.5 py-1 text-[11px] leading-tight ${
+        style={{
+          display: "-webkit-box",
+          WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical",
+          overflow: "hidden",
+          minHeight: "2.4em",
+        }}
+        className={`break-words px-1.5 py-1 text-[11px] leading-tight ${
           active ? "bg-emerald-400 font-medium text-black" : "bg-black/70 text-gray-200"
         }`}
       >
@@ -95,7 +102,7 @@ function Tile({
           data-testid="tile-minus"
           onClick={onRemoveAll}
           disabled={!active}
-          title="Убрать эту позицию со сцены"
+          title="Remove one"
           className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-white/10"
         >
           <Minus className="h-4 w-4" />
@@ -113,7 +120,7 @@ function Tile({
           data-testid="tile-plus"
           onClick={onAdd}
           disabled={count >= max}
-          title={count >= max ? `Максимум ${max}` : "Добавить"}
+          title={count >= max ? `Maximum ${max}` : "Add"}
           className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-400 text-black hover:bg-emerald-300 disabled:opacity-30 disabled:hover:bg-emerald-400"
         >
           <Plus className="h-4 w-4" />
@@ -134,7 +141,7 @@ export default function BuildSidePanel({
   onRemoveAll,
 }: Props) {
   if (items.length === 0) return null;
-  const title = "Мебель";
+  const title = "Furniture";
 
   return (
     <>
@@ -165,7 +172,7 @@ export default function BuildSidePanel({
             type="button"
             onClick={() => onOpenChange(false)}
             className="rounded p-1 text-gray-400 hover:bg-white/10 hover:text-white"
-            title="Свернуть"
+            title="Collapse"
           >
             <PanelRightClose className="h-4 w-4" />
           </button>
@@ -185,8 +192,8 @@ export default function BuildSidePanel({
             ))}
           </div>
           <p className="mt-3 text-[11px] leading-snug text-gray-500">
-            «+» ставит предмет на стенд (можно несколько, до 6), «−» убирает
-            позицию целиком. Перетаскивайте по полу, поворачивайте на 30°.
+            “+” adds an item to the stand (up to 6 of each), “−” removes one.
+            Drag along the floor, rotate in 30° steps.
           </p>
         </div>
       </aside>

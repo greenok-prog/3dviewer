@@ -34,6 +34,21 @@ export default function FurnitureIcon({
           <path d="M8 12v8M17 12v8" />
         </svg>
       );
+    case "sofa":
+      return (
+        <svg {...common}>
+          <path d="M6 11V8a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v3" />
+          <path d="M3 13a2 2 0 0 1 4 0v2h10v-2a2 2 0 0 1 4 0v5H3z" />
+          <path d="M6 18v2M18 18v2" />
+        </svg>
+      );
+    case "coffee":
+      return (
+        <svg {...common}>
+          <ellipse cx="12" cy="11" rx="8" ry="3" />
+          <path d="M6 13.5 7 19M18 13.5 17 19M12 14v5" />
+        </svg>
+      );
     case "table":
       return (
         <svg {...common}>

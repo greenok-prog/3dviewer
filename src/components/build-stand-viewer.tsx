@@ -731,10 +731,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
       const first = removed[0];
       showNotice(
         removed.length > 1
-          ? "Не хватает места для части мебели"
+          ? "Not enough room for some of the furniture"
           : furnitureKind(catOf(first)) === "tv"
-            ? "Нет свободной стены подходящей ширины для телевизора"
-            : `Не хватает места для «${displayName(catOf(first))}»`
+            ? "No free wall wide enough for the TV"
+            : `Not enough room for “${displayName(catOf(first))}”`
       );
     }
   }, [footprint, instances, sizes, commitPoses, showNotice]);
@@ -742,11 +742,11 @@ export default function BuildStandViewer({ area }: { area: string }) {
   // «+» : ещё одна копия предмета (до MAX_COPIES)
   const addCopy = (cat: string) => {
     if (!baseStand) {
-      showNotice("В этой вкладке нет базового стенда");
+      showNotice("This tab has no base stand");
       return;
     }
     if (instances.filter((k) => catOf(k) === cat).length >= MAX_COPIES) {
-      showNotice(`Максимум ${MAX_COPIES} шт.`);
+      showNotice(`Maximum ${MAX_COPIES} pcs`);
       return;
     }
     const key = `${cat}#${++instSeq.current}`;
@@ -762,9 +762,14 @@ export default function BuildStandViewer({ area }: { area: string }) {
     commitPoses(next);
     setSelectedId((cur) => (cur && keys.includes(cur) ? null : cur));
   };
-  // «−» : позиция целиком, со всеми копиями
-  const removeCategory = (cat: string) =>
-    removeKeys(instances.filter((k) => catOf(k) === cat));
+  // «−» : убирает одну копию (выбранную этой категории, иначе последнюю добавленную);
+  // когда копия одна — позиция убирается полностью
+  const removeCategory = (cat: string) => {
+    const list = instances.filter((k) => catOf(k) === cat);
+    if (list.length === 0) return;
+    const key = selectedId && list.includes(selectedId) ? selectedId : list[list.length - 1];
+    removeKeys([key]);
+  };
   // корзина на панели выбранного предмета: только эта копия
   const removeInstance = (key: string) => removeKeys([key]);
 
@@ -780,7 +785,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     (id: string) => {
       const cat = catOf(id);
       setInstances((prev) => prev.filter((x) => catOf(x) !== cat));
-      showNotice("Не удалось загрузить модель");
+      showNotice("Could not load the model");
     },
     [showNotice]
   );
@@ -826,6 +831,13 @@ export default function BuildStandViewer({ area }: { area: string }) {
         targetZ,
         otherBoxes(id)
       );
+      // страховка: на ковёр и в свободное место, иначе остаёмся на прежнем месте
+      if (
+        !isFree(fp, { ...dragBox, x: res.x, z: res.z }, otherBoxes(id), true)
+      ) {
+        setBlockedId(id);
+        return;
+      }
       setBlockedId(res.blocked ? id : null);
       commitPoses({ ...posesRef.current, [id]: { ...pose, x: res.x, z: res.z } });
     },
@@ -853,21 +865,26 @@ export default function BuildStandViewer({ area }: { area: string }) {
     };
     const others = otherBoxes(id);
     if (box.hang) {
-      // Телевизор поворачивается на 90°: переходит на ближайшую свободную стену
-      const turn = (pose.rotIdx + dir * 3 + ROT_STEPS) % ROT_STEPS;
-      const w = findHangSpot(
-        fp,
-        { ...box, rot: rotFromIndex(turn) },
-        turn,
-        others,
-        pose,
-        6,
-        false
-      );
+      // Телевизор поворачивается на 90° и переходит на ближайшую свободную стену:
+      // сначала в сторону нажатия, затем в другую сторону, затем на 180°
+      let w: { x: number; z: number; rotIdx: number } | null = null;
+      for (const off of [dir * 3, -dir * 3, 6]) {
+        const turn = (pose.rotIdx + off + ROT_STEPS * 2) % ROT_STEPS;
+        w = findHangSpot(
+          fp,
+          { ...box, rot: rotFromIndex(turn) },
+          turn,
+          others,
+          pose,
+          6,
+          false
+        );
+        if (w) break;
+      }
       if (!w) {
         setBlockedId(id);
         setTimeout(() => setBlockedId((cur) => (cur === id ? null : cur)), 700);
-        showNotice("Нет свободной стены подходящей ширины");
+        showNotice("No free wall wide enough");
         return;
       }
       commitPoses({
@@ -883,7 +900,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     if (!spot) {
       setBlockedId(id);
       setTimeout(() => setBlockedId((cur) => (cur === id ? null : cur)), 700);
-      showNotice("Здесь нет места для поворота — сдвиньте предмет");
+      showNotice("No room to rotate here — move the item first");
       return;
     }
     commitPoses({
@@ -1164,7 +1181,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             data-testid="rotate-left"
             onClick={() => rotateItem(selectedId, 1)}
             className="rounded-full p-2 hover:bg-white/10"
-            title="Повернуть на 30° против часовой (Q)"
+            title="Rotate 30° counter-clockwise (Q)"
           >
             <RotateCcw className="h-4 w-4" />
           </button>
@@ -1173,7 +1190,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             data-testid="rotate-right"
             onClick={() => rotateItem(selectedId, -1)}
             className="rounded-full p-2 hover:bg-white/10"
-            title="Повернуть на 30° по часовой (E)"
+            title="Rotate 30° clockwise (E)"
           >
             <RotateCw className="h-4 w-4" />
           </button>
@@ -1182,7 +1199,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             data-testid="remove-furniture"
             onClick={() => removeInstance(selectedId!)}
             className="rounded-full p-2 text-red-300 hover:bg-red-500/20"
-            title="Убрать со стенда (Delete)"
+            title="Remove from stand (Delete)"
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -1199,7 +1216,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           }`}
         >
           <MessageCircle className="h-4 w-4 md:h-5 md:w-5" />
-          Отправить заявку
+          Send request
         </button>
       )}
 

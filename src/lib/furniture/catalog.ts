@@ -5,6 +5,8 @@ export type FurnitureKind =
   | "info"
   | "stool"
   | "literature"
+  | "sofa"
+  | "coffee"
   | "table"
   | "chair"
   | "tv"
@@ -14,22 +16,27 @@ export function furnitureKind(name: string): FurnitureKind {
   const n = name.toLowerCase()
   if (/\btv\b|телевиз|монитор|экран/.test(n)) return "tv"
   if (/stool|барн/.test(n)) return "stool"
-  if (/chair|стул|кресл|armchair|sofa|диван/.test(n)) return "chair"
+  if (/sofa|диван|couch/.test(n)) return "sofa"
+  if (/chair|стул|кресл|armchair/.test(n)) return "chair"
+  if (/coffe|журнал/.test(n)) return "coffee"
   if (/table|стол/.test(n)) return "table"
   if (/info|инфо|ресепш|reception|counter|стойк/.test(n)) return "info"
-  if (/liter|брош|буклет|holder|журнал/.test(n)) return "literature"
+  if (/liter|брош|буклет|holder/.test(n)) return "literature"
   return "other"
 }
 
-// Порядок: Info, барные стулья, Literature, столы, стулья, остальное, ТВ в конце.
+// Порядок: Info, барные стулья, Literature, диваны, столы, журнальные столы, стулья,
+// остальное, ТВ в конце.
 const ORDER: Record<FurnitureKind, number> = {
   info: 0,
   stool: 1,
   literature: 2,
-  table: 3,
-  chair: 4,
-  other: 5,
-  tv: 6,
+  sofa: 3,
+  table: 4,
+  coffee: 5,
+  chair: 6,
+  other: 7,
+  tv: 8,
 }
 
 export function sortFurnitureNames(names: string[]): string[] {
