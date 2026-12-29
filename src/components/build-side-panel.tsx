@@ -144,7 +144,7 @@ export default function BuildSidePanel({
           type="button"
           data-testid="panel-open"
           onClick={() => onOpenChange(true)}
-          className="absolute bottom-3 right-3 z-20 flex items-center gap-2 rounded-lg border border-gray-700 bg-black/80 p-2 text-white backdrop-blur-sm hover:bg-gray-800 md:bottom-auto md:right-4 md:top-1/2 md:-translate-y-1/2"
+          className="absolute bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] right-3 z-20 flex items-center gap-2 rounded-lg border border-gray-700 bg-black/80 p-2 text-white backdrop-blur-sm hover:bg-gray-800 md:bottom-auto md:right-4 md:top-1/2 md:-translate-y-1/2"
           title={title}
         >
           <PanelRightOpen className="h-5 w-5" />

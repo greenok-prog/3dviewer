@@ -972,7 +972,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
   const showFallback = webGLContextLost;
 
   return (
-    <div className="relative w-full h-screen bg-black overflow-hidden">
+    <div
+      className="relative w-full h-screen bg-black overflow-hidden"
+      style={{ height: "100dvh" }}
+    >
       {/* Полный экран загрузки — только при первом открытии. При смене вкладки
           — маленький индикатор, чтобы не перекрывать вид стенда. */}
       {isCanvasLoading && !showFallback && hasAnything && !hasLoadedOnce && (

@@ -429,14 +429,17 @@ function hasWallBehind(fp: Footprint, box: Box): boolean {
     for (let k = 0; k < samples; k++) {
       const t = -span + ((k + 0.5) / samples) * span * 2
       let bad = false
-      for (const d of [0.02, 0.07, 0.12]) {
+      // крайние отсчёты не считаем: у угла сбоку может быть соседняя стена,
+      // а вот пересекать конструкцию (в том числе комнату) посередине нельзя
+      const edge = k === 0 || k === samples - 1
+      for (const d of edge ? [] : [0.02, 0.07, 0.12]) {
         const off = -side * (half + d)
         const [px, pz] = thinX ? toWorld(off, t) : toWorld(t, off)
         if (cellAt(px, pz) || !onCarpet(fp, px, pz)) bad = true
       }
       if (bad) frontBlocked++
     }
-    if (frontBlocked / samples > 0.1) continue
+    if (frontBlocked > 0) continue
     let hit = 0
     for (let k = 0; k < samples; k++) {
       const t = -span + ((k + 0.5) / samples) * span * 2
