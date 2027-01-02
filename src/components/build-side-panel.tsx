@@ -64,7 +64,7 @@ function Tile({
           : "border-gray-800 bg-white/5"
       }`}
     >
-      <div className={`relative ${compact ? "h-16" : "aspect-[4/3]"} w-full`}>
+      <div className={`relative ${compact ? "h-11" : "aspect-[4/3]"} w-full`}>
         {item.thumbnail ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -75,7 +75,7 @@ function Tile({
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-gray-600">
-            <FurnitureIcon name={item.id} className="h-10 w-10" />
+            <FurnitureIcon name={item.id} className={compact ? "h-8 w-8" : "h-10 w-10"} />
           </div>
         )}
         {active && loading && (

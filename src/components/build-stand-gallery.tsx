@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useLang } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -21,6 +22,7 @@ type GalleryItem = {
 }
 
 export default function BuildStandGallery({ area, standType }: BuildStandGalleryProps) {
+  const { t, area: areaName } = useLang()
   const [open, setOpen] = useState(false)
   const [items, setItems] = useState<GalleryItem[]>([])
   const [currentIndex, setCurrentIndex] = useState(0)
@@ -62,7 +64,7 @@ export default function BuildStandGallery({ area, standType }: BuildStandGallery
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-4xl bg-black/90 text-white">
           <DialogHeader>
-            <DialogTitle>{standType} · {area}</DialogTitle>
+            <DialogTitle>{t(standType)} · {areaName(area)}</DialogTitle>
           </DialogHeader>
 
           <div className="relative flex items-center justify-center">

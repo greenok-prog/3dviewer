@@ -31,7 +31,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useT } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import LangSwitch from "@/components/lang-switch";
 import MouseHint from "./mouse-hint";
 import BuildStandGallery from "./build-stand-gallery";
@@ -82,7 +82,7 @@ interface StandTemplate {
 }
 
 function GlobalLoader() {
-  const t = useT();
+  const t = useLang().t;
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 z-50">
       <div className="flex flex-col items-center gap-4 p-6 bg-black/80 text-white rounded-lg shadow-lg">
@@ -95,7 +95,7 @@ function GlobalLoader() {
 }
 
 function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
-  const t = useT();
+  const t = useLang().t;
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-black z-50">
       <div className="max-w-md p-6 bg-red-900/80 border border-red-700 text-white rounded-lg text-center">
@@ -231,7 +231,7 @@ function SceneControls() {
 }
 
 function EmptyStandPlaceholder() {
-  const t = useT();
+  const t = useLang().t;
   return (
     <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
       <div className="text-center text-gray-500 p-8">
@@ -253,7 +253,7 @@ const isZoneKind = (name: string) => {
 const catOf = (key: string) => key.slice(0, key.lastIndexOf("#"));
 
 export default function BuildStandViewer({ area }: { area: string }) {
-  const t = useT();
+  const { t, area: areaName, lang } = useLang();
   // Вкладки больше не фиксированные: их названия берутся из загруженных
   // шаблонов (поле stand_type), каждая вкладка — свой набор моделей и слоёв.
   const [activeType, setActiveType] = useState<string>("");
@@ -979,21 +979,38 @@ export default function BuildStandViewer({ area }: { area: string }) {
     });
     const link = `${window.location.origin}/build/${encodeURIComponent(area)}/?${params.toString()}`;
 
-    const lines = [
-      "Здравствуйте! Хочу заказать выставочный стенд.",
-      "",
-      `Площадь: ${area}`,
-      activeType ? `Вариант: ${activeType}` : "",
-      activeCats.length > 0
-        ? `Опции: ${activeCats
-            .map((c) => (counts[c] > 1 ? `${displayName(c)} × ${counts[c]}` : displayName(c)))
-            .join(", ")}`
-        : "Опции: без дополнительных",
-      "",
-      `Моя конфигурация: ${link}`,
-    ].filter((l, i, arr) => !(l === "" && arr[i - 1] === ""));
+    const ru = lang === "ru";
+    const names = (c: string) => t(displayName(c));
+    const lines = ru
+      ? [
+          "Здравствуйте! Хочу заказать выставочный стенд.",
+          "",
+          `Площадь: ${areaName(area)}`,
+          activeType ? `Вариант: ${t(activeType)}` : "",
+          activeCats.length > 0
+            ? `Опции: ${activeCats
+                .map((c) => (counts[c] > 1 ? `${names(c)} × ${counts[c]}` : names(c)))
+                .join(", ")}`
+            : "Опции: без дополнительных",
+          "",
+          `Моя конфигурация: ${link}`,
+        ]
+      : [
+          "Hello! I would like to order an exhibition stand.",
+          "",
+          `Area: ${area}`,
+          activeType ? `Option: ${activeType}` : "",
+          activeCats.length > 0
+            ? `Options: ${activeCats
+                .map((c) => (counts[c] > 1 ? `${displayName(c)} × ${counts[c]}` : displayName(c)))
+                .join(", ")}`
+            : "Options: no extras",
+          "",
+          `My configuration: ${link}`,
+        ];
+    const text = lines.filter((l, i, arr) => !(l === "" && arr[i - 1] === "")).join("\n");
 
-    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+    const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -1034,7 +1051,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
               className="flex items-center gap-1.5 px-2.5 py-1.5 md:px-3 md:py-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white text-xs md:text-sm"
             >
               <ArrowLeft className="h-3.5 w-3.5 md:h-4 md:w-4" />
-              {area}
+              {t("Build Your Stand")}
             </Link>
             <BuildStandGallery area={area} standType={activeType} />
           </div>
@@ -1054,7 +1071,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
                       : "text-gray-300 hover:text-white hover:bg-white/10"
                   }`}
                 >
-                  {type}
+                  {t(type)}
                 </button>
               ))}
             </div>
@@ -1087,7 +1104,13 @@ export default function BuildStandViewer({ area }: { area: string }) {
 
       {/* 3D Canvas — stays mounted, addons toggle via visibility */}
       {!showFallback && hasAnything && (
-        <div className="w-full h-full">
+        <div
+          className={`w-full h-full ${
+            sidebarOpen && hasPanel
+              ? "max-md:pb-[calc(10.5rem+env(safe-area-inset-bottom,0px))]"
+              : ""
+          }`}
+        >
           <Canvas
             shadows={false}
             // При активном bloom сцена и так рендерится дважды каждый кадр
@@ -1187,7 +1210,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           }`}
         >
           <span className="max-w-[140px] truncate px-2 text-xs text-gray-300">
-            {selectedItem.name}
+            {t(selectedItem.name)}
           </span>
           <button
             type="button"
@@ -1225,7 +1248,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           data-testid="send-request"
           onClick={handleSendRequest}
           className={`absolute left-1/2 -translate-x-1/2 bottom-4 z-40 flex items-center gap-2 px-4 py-2.5 md:px-5 md:py-3 bg-[#25D366] hover:bg-[#1ebe5b] text-black font-semibold text-sm md:text-base rounded-full shadow-lg transition-colors ${
-            sidebarOpen && hasPanel ? "max-md:bottom-[13rem]" : ""
+            sidebarOpen && hasPanel ? "max-md:bottom-[11.5rem]" : ""
           }`}
         >
           <MessageCircle className="h-4 w-4 md:h-5 md:w-5" />
@@ -1241,7 +1264,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           }`}
         >
           <p className="text-white font-medium text-xs md:text-base">
-            {activeType} · {area}
+            {t(activeType)} · {areaName(area)}
           </p>
           {activeCats.length > 0 && (
             <p className="text-gray-400 text-xs md:text-sm">

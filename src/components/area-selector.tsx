@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
 import { sortAreas } from "@/lib/area-order"
-import { useT } from "@/lib/i18n"
+import { useLang } from "@/lib/i18n"
 
 interface StandArea {
   id: string
@@ -13,7 +13,7 @@ interface StandArea {
 }
 
 export default function AreaSelector() {
-  const t = useT()
+  const { t, area } = useLang()
   const [areas, setAreas] = useState<StandArea[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
@@ -51,7 +51,7 @@ export default function AreaSelector() {
           className="group relative flex flex-col items-center justify-center px-3 py-8 sm:px-4 bg-white/5 border border-gray-800 rounded-xl hover:border-white/30 hover:bg-white/10 transition-all duration-200"
         >
           <span className="text-sm sm:text-base font-medium whitespace-nowrap text-gray-200 mb-2">
-            {size}
+            {area(size)}
           </span>
           <span className="flex items-baseline gap-1 group-hover:scale-110 transition-transform">
             <span className="text-5xl font-bold leading-none">{sqm}</span>

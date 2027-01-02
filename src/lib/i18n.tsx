@@ -64,13 +64,32 @@ const RU: Record<string, string> = {
   "Room": "Комната",
 }
 
+// Название площади («3x3 corner left») на выбранном языке. Слова, которых нет
+// в списке, остаются как есть, так что новые названия площадей работают сразу.
+const AREA_WORDS_RU: Record<string, string> = {
+  corner: "угловой",
+  inline: "линейный",
+  peninsula: "полуостров",
+  island: "остров",
+  left: "слева",
+  right: "справа",
+}
+export function areaLabel(area: string, lang: Lang): string {
+  if (lang !== "ru") return area
+  return area
+    .split(/(\s+)/)
+    .map((w) => AREA_WORDS_RU[w.toLowerCase()] ?? w)
+    .join("")
+}
+
 interface Ctx {
   lang: Lang
   setLang: (l: Lang) => void
   t: (s: string, vars?: Record<string, string | number>) => string
+  area: (a: string) => string
 }
 
-const LangContext = createContext<Ctx>({ lang: "en", setLang: () => {}, t: (s) => s })
+const LangContext = createContext<Ctx>({ lang: "en", setLang: () => {}, t: (s) => s, area: (a) => a })
 
 export function LangProvider({ children }: { children: React.ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en")
@@ -97,7 +116,8 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
     },
     [lang]
   )
-  const value = useMemo(() => ({ lang, setLang, t }), [lang, setLang, t])
+  const area = useCallback((a: string) => areaLabel(a, lang), [lang])
+  const value = useMemo(() => ({ lang, setLang, t, area }), [lang, setLang, t, area])
   return <LangContext.Provider value={value}>{children}</LangContext.Provider>
 }
 
