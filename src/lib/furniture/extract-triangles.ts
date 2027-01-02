@@ -56,12 +56,18 @@ export function extractCarpetTriangles(root: THREE.Object3D): Float32Array | nul
   const groups = new Map<string, { tris: number[]; min: [number, number]; max: [number, number] }>()
   const v = new THREE.Vector3()
 
+  // В новых файлах ковёр стенда лежит отдельной частью «… (carpet)»: берём только её.
+  let explicit = false
+  root.traverse((n) => {
+    if ((n as THREE.Mesh).isMesh && /\(carpet\)$/.test(n.name)) explicit = true
+  })
+
   root.traverse((node) => {
     const mesh = node as THREE.Mesh
     if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh) return
     const mat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
     const name = mat?.name ?? ""
-    if (!CARPET_RE.test(name)) return
+    if (explicit ? !/\(carpet\)$/.test(node.name) : !CARPET_RE.test(name)) return
     const pos = mesh.geometry?.attributes?.position
     if (!pos) return
     const idx = mesh.geometry.index
@@ -85,7 +91,7 @@ export function extractCarpetTriangles(root: THREE.Object3D): Float32Array | nul
   const keep: number[] = []
   for (const g of groups.values()) {
     const area = (g.max[0] - g.min[0]) * (g.max[1] - g.min[1])
-    if (area > 0 && area <= CARPET_MAX_AREA) for (const x of g.tris) keep.push(x)
+    if (area > 0 && (explicit || area <= CARPET_MAX_AREA)) for (const x of g.tris) keep.push(x)
   }
   return keep.length > 0 ? new Float32Array(keep) : null
 }

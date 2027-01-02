@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useGLTF } from "@react-three/drei";
 import FurnitureIcon from "./furniture-icon";
 import { useT } from "@/lib/i18n";
@@ -18,7 +19,17 @@ export interface PanelItem {
   urls: string[];
 }
 
+export interface CarpetOption {
+  id: string; // "" — ковёр из базы (тёмно-серый)
+  name: string; // английское название цвета
+  color: string;
+  urls: string[];
+}
+
 interface Props {
+  carpets?: CarpetOption[];
+  carpet?: string;
+  onCarpet?: (id: string) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   items: PanelItem[];
@@ -27,6 +38,63 @@ interface Props {
   max: number;
   onAdd: (id: string) => void;
   onRemoveAll: (id: string) => void;
+}
+
+function CarpetPicker({
+  carpets,
+  value,
+  onChange,
+  compact = false,
+}: {
+  carpets: CarpetOption[];
+  value: string;
+  onChange: (id: string) => void;
+  compact?: boolean;
+}) {
+  const t = useT();
+  const [expanded, setExpanded] = useState(false);
+  const cur = carpets.find((c) => c.id === value) ?? carpets[0];
+  return (
+    <div data-testid="carpet-picker" className="border-t border-gray-800 px-3 py-2">
+      <button
+        type="button"
+        data-testid="carpet-toggle"
+        onClick={() => setExpanded((v) => !v)}
+        className="flex w-full items-center gap-2 rounded-lg border border-gray-700 bg-white/5 px-2 py-1.5 text-left text-white hover:bg-white/10"
+      >
+        <span
+          className="h-5 w-5 shrink-0 rounded-full border border-white/40"
+          style={{ background: cur.color }}
+        />
+        <span className={`flex-1 ${compact ? "text-xs" : "text-sm"}`}>
+          {t("Carpet colour")}: <b className="font-medium">{t(cur.name)}</b>
+        </span>
+        <span className="text-xs text-gray-400">{expanded ? "▾" : "▴"}</span>
+      </button>
+      {expanded && (
+        <div className="mt-2 flex items-center justify-between gap-1">
+          {carpets.map((c) => (
+            <button
+              key={c.id || "base"}
+              type="button"
+              data-testid="carpet-option"
+              data-carpet={c.name}
+              title={t(c.name)}
+              onMouseEnter={() => c.urls.forEach((u) => useGLTF.preload(u))}
+              onClick={() => {
+                onChange(c.id);
+                setExpanded(false);
+              }}
+              className={`h-8 w-8 rounded-full border-2 ${
+                c.id === cur.id ? "border-emerald-400" : "border-gray-600"
+              }`}
+              style={{ background: c.color }}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Tile({
@@ -141,8 +209,11 @@ export default function BuildSidePanel({
   max,
   onAdd,
   onRemoveAll,
+  carpets = [],
+  carpet = "",
+  onCarpet,
 }: Props) {
-  if (items.length === 0) return null;
+  if (items.length === 0 && carpets.length === 0) return null;
   const t = useT();
   const title = t("Furniture");
 
@@ -198,6 +269,9 @@ export default function BuildSidePanel({
             {t("“+” adds an item to the stand (up to 6 of each), “−” removes one. Drag along the floor, rotate in 30° steps.")}
           </p>
         </div>
+        {carpets.length > 1 && onCarpet && (
+          <CarpetPicker carpets={carpets} value={carpet} onChange={onCarpet} />
+        )}
       </aside>
 
       {/* Телефон: лента внизу */}
@@ -232,6 +306,9 @@ export default function BuildSidePanel({
             />
           ))}
         </div>
+        {carpets.length > 1 && onCarpet && (
+          <CarpetPicker compact carpets={carpets} value={carpet} onChange={onCarpet} />
+        )}
       </div>
     </>
   );

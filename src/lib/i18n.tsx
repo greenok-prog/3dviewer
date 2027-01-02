@@ -60,6 +60,13 @@ const RU: Record<string, string> = {
   "Chair plastik": "Стул пластиковый",
   "Chair padded": "Стул мягкий",
   "TV": "ТВ",
+  "Carpet colour": "Цвет ковра",
+  "Carpet": "Ковёр",
+  "Dark grey": "Тёмно-серый",
+  "Light grey": "Светло-серый",
+  "Red": "Красный",
+  "Blue": "Синий",
+  "Green": "Зелёный",
   "Stand": "Стенд",
   "Room": "Комната",
 }

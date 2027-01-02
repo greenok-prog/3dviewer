@@ -40,7 +40,7 @@ import StudioFloor from "./three/studio-floor";
 import BloomEffect from "./three/bloom-effect";
 import { enhanceModelMaterials } from "@/lib/three/enhance-model-materials";
 import { WHATSAPP_NUMBER } from "@/lib/contact";
-import BuildSidePanel, { type PanelItem } from "./build-side-panel";
+import BuildSidePanel, { type CarpetOption, type PanelItem } from "./build-side-panel";
 import PlacedFurniture, {
   type Pose,
   type FurnitureSize,
@@ -50,8 +50,12 @@ import {
   extractTriangles,
 } from "@/lib/furniture/extract-triangles";
 import {
+  DARK_CARPET_SWATCH,
+  carpetSwatch,
   displayName,
   furnitureKind,
+  isCarpetName,
+  sortCarpets,
   sortFurnitureNames,
 } from "@/lib/furniture/catalog";
 import { slotPoses } from "@/lib/furniture/slots";
@@ -138,8 +142,10 @@ function BuildModel({
   visible = true,
   isBase = false,
   standId,
+  hideCarpet = false,
   onLoad,
 }: {
+  hideCarpet?: boolean;
   url: string;
   scale?: number;
   position?: [number, number, number];
@@ -172,6 +178,13 @@ function BuildModel({
 
     setTimeout(() => onLoad(clonedScene, hasGlow, isBase, standId), 0);
   }, [onLoad, clonedScene, isBase, standId]);
+
+  // Ковёр базы (часть «… (carpet)») прячем, когда выбран другой цвет
+  useEffect(() => {
+    clonedScene.traverse((n) => {
+      if (/\(carpet\)$/.test(n.name)) { n.visible = !hideCarpet;}
+    });
+  }, [clonedScene, hideCarpet, onLoad]);
 
   return (
     <primitive
@@ -332,8 +345,31 @@ export default function BuildStandViewer({ area }: { area: string }) {
   );
 
   const addonCategories = useMemo(
-    () => categories.filter((c) => c.toUpperCase() !== BASE_CATEGORY),
+    () =>
+      categories.filter(
+        (c) => c.toUpperCase() !== BASE_CATEGORY && !isCarpetName(c)
+      ),
     [categories]
+  );
+
+  // Цвета ковра: тёмно-серый — из базы, остальные — отдельные файлы «Carpet …»
+  const [carpet, setCarpet] = useState("");
+  const carpetOptions = useMemo<CarpetOption[]>(() => {
+    const cats = sortCarpets(categories.filter((c) => isCarpetName(c)));
+    if (cats.length === 0) return [];
+    return [
+      { id: "", name: "Dark grey", color: DARK_CARPET_SWATCH, urls: [] },
+      ...cats.map((c) => ({
+        id: c,
+        name: displayName(c),
+        color: carpetSwatch(c),
+        urls: stands.filter((s) => s.stand_category === c).map((s) => s.model_file_path),
+      })),
+    ];
+  }, [categories, stands]);
+  const carpetUrls = useMemo(
+    () => carpetOptions.find((c) => c.id === carpet)?.urls ?? [],
+    [carpetOptions, carpet]
   );
 
   // Каждая категория-опция вкладки — предмет, который можно поставить на стенд.
@@ -431,6 +467,12 @@ export default function BuildStandViewer({ area }: { area: string }) {
         }
       });
       setInstances(restored);
+      const wantedCarpet = sp.get("carpet");
+      setCarpet(
+        wantedCarpet && availableLayers.has(wantedCarpet) && isCarpetName(wantedCarpet)
+          ? wantedCarpet
+          : ""
+      );
     } catch (err) {
       console.error("Error fetching stands:", err);
     } finally {
@@ -954,7 +996,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     return c;
   }, [instances]);
   const activeCats = Object.keys(counts);
-  const hasPanel = furnitureItems.length > 0;
+  const hasPanel = furnitureItems.length > 0 || carpetOptions.length > 1;
 
   useEffect(() => {
     const handleContextLost = () => setWebGLContextLost(true);
@@ -969,6 +1011,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     const params = new URLSearchParams();
     if (activeType) params.set("tab", activeType);
     activeCats.forEach((c) => params.append("layer", c));
+    if (carpet) params.set("carpet", carpet);
     instances.forEach((k) => {
       const p = poses[k];
       if (!p) return;
@@ -993,6 +1036,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
                 .join(", ")}`
             : "Опции: без дополнительных",
           "",
+          carpet ? `Цвет ковра: ${t(displayName(carpet))}` : "",
           `Моя конфигурация: ${link}`,
         ]
       : [
@@ -1006,6 +1050,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
                 .join(", ")}`
             : "Options: no extras",
           "",
+          carpet ? `Carpet colour: ${displayName(carpet)}` : "",
           `My configuration: ${link}`,
         ];
     const text = lines.filter((l, i, arr) => !(l === "" && arr[i - 1] === "")).join("\n");
@@ -1083,6 +1128,9 @@ export default function BuildStandViewer({ area }: { area: string }) {
         open={sidebarOpen}
         onOpenChange={setSidebarOpen}
         items={furnitureItems}
+        carpets={carpetOptions}
+        carpet={carpet}
+        onCarpet={setCarpet}
         counts={counts}
         loadingIds={activeCats.filter((c) =>
           instances.some((k) => catOf(k) === c && !poses[k])
@@ -1107,7 +1155,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
         <div
           className={`w-full h-full ${
             sidebarOpen && hasPanel
-              ? "max-md:pb-[calc(10.5rem+env(safe-area-inset-bottom,0px))]"
+              ? "max-md:pb-[calc(13.5rem+env(safe-area-inset-bottom,0px))]"
               : ""
           }`}
         >
@@ -1158,12 +1206,18 @@ export default function BuildStandViewer({ area }: { area: string }) {
                     url={baseStand.model_file_path}
                     scale={modelScale}
                     position={modelPosition}
+                    hideCarpet={carpetUrls.length > 0}
                     onLoad={handleModelLoad}
                   />
                 </ModelErrorBoundary>
               )}
               {/* Мебель и опции: та же система координат, что у базы */}
               <group scale={modelScale} position={modelPosition}>
+                {carpetUrls.map((u) => (
+                  <ModelErrorBoundary key={`carpet-${u}`}>
+                    <BuildModel url={u} />
+                  </ModelErrorBoundary>
+                ))}
                 {instances.map((id) => {
                   const item = itemsById[catOf(id)];
                   if (!item) return null;
@@ -1248,7 +1302,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           data-testid="send-request"
           onClick={handleSendRequest}
           className={`absolute left-1/2 -translate-x-1/2 bottom-4 z-40 flex items-center gap-2 px-4 py-2.5 md:px-5 md:py-3 bg-[#25D366] hover:bg-[#1ebe5b] text-black font-semibold text-sm md:text-base rounded-full shadow-lg transition-colors ${
-            sidebarOpen && hasPanel ? "max-md:bottom-[11.5rem]" : ""
+            sidebarOpen && hasPanel ? "max-md:bottom-[14.5rem]" : ""
           }`}
         >
           <MessageCircle className="h-4 w-4 md:h-5 md:w-5" />
