@@ -7,8 +7,11 @@ import PinPrompt from "./pin-prompt";
 import { Button } from "./ui/button";
 import Link from "next/link";
 import { CONTACT_EMAIL } from "@/lib/contact";
+import { useT } from "@/lib/i18n";
+import LangSwitch from "./lang-switch";
 
 export default function ModelsPageClient() {
+  const t = useT();
   const [authorized, setAuthorized] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   useEffect(() => {
@@ -34,14 +37,16 @@ export default function ModelsPageClient() {
   return (
     <div className="container mx-auto py-8">
       <div className="flex justify-between md:flex-row flex-col gap-4 items-center mb-8 px-2">
-        <h1 className="text-3xl font-bold">3D models</h1>
+        <Link href="/build">
+          <Button
+            size="lg"
+            className="h-14 px-8 text-lg font-semibold shadow-lg shadow-white/10"
+          >
+            {t("Build Your Stand")}
+          </Button>
+        </Link>
 
         <div className="md:flex-row flex-col flex items-center gap-4">
-          <Link href="/build">
-            <Button variant="outline" className="border-primary">
-              Build Your Stand
-            </Button>
-          </Link>
           <a
             href="https://wa.me/77071131139"
             className="flex gap-2 items-center hover:text-green-600  hover:fill-green-600"
@@ -71,8 +76,9 @@ export default function ModelsPageClient() {
             </svg>
             <span>{CONTACT_EMAIL}</span>
           </a>
+          <LangSwitch light />
           {!authorized ? (
-            <Button onClick={handleAuthClick}>Войти</Button>
+            <Button onClick={handleAuthClick}>{t("Sign in")}</Button>
           ) : (
             <AddStandDialog onSuccess={handleAddSuccess} />
           )}

@@ -2,6 +2,7 @@
 
 import { useGLTF } from "@react-three/drei";
 import FurnitureIcon from "./furniture-icon";
+import { useT } from "@/lib/i18n";
 import {
   Loader2,
   Minus,
@@ -45,6 +46,7 @@ function Tile({
   onRemoveAll: () => void;
   compact?: boolean;
 }) {
+  const t = useT();
   const active = count > 0;
   return (
     <div
@@ -94,7 +96,7 @@ function Tile({
           active ? "bg-emerald-400 font-medium text-black" : "bg-black/70 text-gray-200"
         }`}
       >
-        {item.name}
+        {t(item.name)}
       </span>
       <div className="flex items-center justify-between gap-1 bg-black/60 px-1.5 py-1">
         <button
@@ -102,7 +104,7 @@ function Tile({
           data-testid="tile-minus"
           onClick={onRemoveAll}
           disabled={!active}
-          title="Remove one"
+          title={t("Remove one")}
           className="flex h-7 w-7 items-center justify-center rounded-md bg-white/10 text-white hover:bg-white/20 disabled:opacity-30 disabled:hover:bg-white/10"
         >
           <Minus className="h-4 w-4" />
@@ -120,7 +122,7 @@ function Tile({
           data-testid="tile-plus"
           onClick={onAdd}
           disabled={count >= max}
-          title={count >= max ? `Maximum ${max}` : "Add"}
+          title={count >= max ? `${t("Maximum")} ${max}` : t("Add")}
           className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-400 text-black hover:bg-emerald-300 disabled:opacity-30 disabled:hover:bg-emerald-400"
         >
           <Plus className="h-4 w-4" />
@@ -141,7 +143,8 @@ export default function BuildSidePanel({
   onRemoveAll,
 }: Props) {
   if (items.length === 0) return null;
-  const title = "Furniture";
+  const t = useT();
+  const title = t("Furniture");
 
   return (
     <>
@@ -172,7 +175,7 @@ export default function BuildSidePanel({
             type="button"
             onClick={() => onOpenChange(false)}
             className="rounded p-1 text-gray-400 hover:bg-white/10 hover:text-white"
-            title="Collapse"
+            title={t("Collapse")}
           >
             <PanelRightClose className="h-4 w-4" />
           </button>
@@ -192,8 +195,7 @@ export default function BuildSidePanel({
             ))}
           </div>
           <p className="mt-3 text-[11px] leading-snug text-gray-500">
-            “+” adds an item to the stand (up to 6 of each), “−” removes one.
-            Drag along the floor, rotate in 30° steps.
+            {t("“+” adds an item to the stand (up to 6 of each), “−” removes one. Drag along the floor, rotate in 30° steps.")}
           </p>
         </div>
       </aside>

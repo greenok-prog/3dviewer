@@ -31,6 +31,8 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
+import { useT } from "@/lib/i18n";
+import LangSwitch from "@/components/lang-switch";
 import MouseHint from "./mouse-hint";
 import BuildStandGallery from "./build-stand-gallery";
 import SceneLighting from "./three/scene-lighting";
@@ -80,31 +82,32 @@ interface StandTemplate {
 }
 
 function GlobalLoader() {
+  const t = useT();
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-gray-900/80 z-50">
       <div className="flex flex-col items-center gap-4 p-6 bg-black/80 text-white rounded-lg shadow-lg">
         <MouseHint />
         <Loader2 className="h-10 w-10 animate-spin text-primary mt-8" />
-        <p className="text-lg font-medium">Loading model...</p>
+        <p className="text-lg font-medium">{t("Loading model...")}</p>
       </div>
     </div>
   );
 }
 
 function WebGLErrorFallback({ onRetry }: { onRetry: () => void }) {
+  const t = useT();
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-black z-50">
       <div className="max-w-md p-6 bg-red-900/80 border border-red-700 text-white rounded-lg text-center">
         <h3 className="text-lg font-medium text-red-200 mb-2">
-          3D Rendering Error
+          {t("3D Rendering Error")}
         </h3>
         <p className="text-red-100 mb-4">
-          WebGL context lost. This may be caused by browser limitations or GPU
-          issues.
+          {t("WebGL context lost. This may be caused by browser limitations or GPU issues.")}
         </p>
         <Button variant="outline" className="w-full" onClick={onRetry}>
           <RefreshCw className="h-4 w-4 mr-2" />
-          Try again
+          {t("Try again")}
         </Button>
       </div>
     </div>
@@ -228,11 +231,12 @@ function SceneControls() {
 }
 
 function EmptyStandPlaceholder() {
+  const t = useT();
   return (
     <div className="absolute inset-0 flex items-center justify-center z-10 pointer-events-none">
       <div className="text-center text-gray-500 p-8">
-        <p className="text-xl font-medium mb-2">No stand available</p>
-        <p className="text-sm">Select a different type or category</p>
+        <p className="text-xl font-medium mb-2">{t("No stand available")}</p>
+        <p className="text-sm">{t("Select a different type or category")}</p>
       </div>
     </div>
   );
@@ -241,10 +245,15 @@ function EmptyStandPlaceholder() {
 const BASE_CATEGORY = "BASE";
 const NOTICE_MS = 3500;
 const MAX_COPIES = 6;
+const isZoneKind = (name: string) => {
+  const k = furnitureKind(name);
+  return k === "sofa" || k === "coffee";
+};
 // Экземпляр мебели = «категория#номер». Одна категория (слой) может стоять несколько раз.
 const catOf = (key: string) => key.slice(0, key.lastIndexOf("#"));
 
 export default function BuildStandViewer({ area }: { area: string }) {
+  const t = useT();
   // Вкладки больше не фиксированные: их названия берутся из загруженных
   // шаблонов (поле stand_type), каждая вкладка — свой набор моделей и слоёв.
   const [activeType, setActiveType] = useState<string>("");
@@ -619,22 +628,29 @@ export default function BuildStandViewer({ area }: { area: string }) {
       hz: sizes[id].hz,
       ...hangOf(id),
     });
-    const othersOf = (id: string, approvedMode = false): Box[] =>
+    const othersOf = (id: string, approvedMode = false, zoneOnly = false): Box[] =>
       instances
         .filter(
           (o) =>
             o !== id &&
+            (!zoneOnly || isZoneKind(catOf(o))) &&
             next[o] &&
             sizes[o] &&
             !(
               approvedMode &&
               approvedRef.current.has(o) &&
-              furnitureKind(catOf(o)) !== furnitureKind(catOf(id))
+              furnitureKind(catOf(o)) !== furnitureKind(catOf(id)) &&
+              // диваны и журнальные столы не перекрываются ни с чем: в файле это
+              // отдельная зона, а стулья/столы там стоять не должны
+              !isZoneKind(catOf(o)) &&
+              !isZoneKind(catOf(id))
             )
         )
         .map((o) => boxOf(o, next[o]));
 
+    for (let pass = 0; pass < 2; pass++)
     for (const id of instances) {
+      if (removed.includes(id)) continue;
       const size = sizes[id];
       if (!size) continue;
       const cur = next[id];
@@ -674,7 +690,9 @@ export default function BuildStandViewer({ area }: { area: string }) {
           ...hangOf(id),
         };
         const others = othersOf(id);
-        const homeOthers = othersOf(id, true);
+        // Диван и журнальный стол встают на свои места из файла первыми: предметы,
+        // которые там уже стоят, сдвигаются (их проверит второй проход).
+        const homeOthers = isZoneKind(catOf(id)) ? othersOf(id, true, true) : othersOf(id, true);
         let spot: { x: number; z: number; rotIdx: number } | null = null;
         let atHome = false;
 
@@ -731,10 +749,10 @@ export default function BuildStandViewer({ area }: { area: string }) {
       const first = removed[0];
       showNotice(
         removed.length > 1
-          ? "Not enough room for some of the furniture"
+          ? t("Not enough room for some of the furniture")
           : furnitureKind(catOf(first)) === "tv"
-            ? "No free wall wide enough for the TV"
-            : `Not enough room for “${displayName(catOf(first))}”`
+            ? t("No free wall wide enough for the TV")
+            : t("Not enough room for “{name}”", { name: t(displayName(catOf(first))) })
       );
     }
   }, [footprint, instances, sizes, commitPoses, showNotice]);
@@ -742,11 +760,11 @@ export default function BuildStandViewer({ area }: { area: string }) {
   // «+» : ещё одна копия предмета (до MAX_COPIES)
   const addCopy = (cat: string) => {
     if (!baseStand) {
-      showNotice("This tab has no base stand");
+      showNotice(t("This tab has no base stand"));
       return;
     }
     if (instances.filter((k) => catOf(k) === cat).length >= MAX_COPIES) {
-      showNotice(`Maximum ${MAX_COPIES} pcs`);
+      showNotice(t("Maximum {n} pcs", { n: MAX_COPIES }));
       return;
     }
     const key = `${cat}#${++instSeq.current}`;
@@ -785,7 +803,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     (id: string) => {
       const cat = catOf(id);
       setInstances((prev) => prev.filter((x) => catOf(x) !== cat));
-      showNotice("Could not load the model");
+      showNotice(t("Could not load the model"));
     },
     [showNotice]
   );
@@ -884,7 +902,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
       if (!w) {
         setBlockedId(id);
         setTimeout(() => setBlockedId((cur) => (cur === id ? null : cur)), 700);
-        showNotice("No free wall wide enough");
+        showNotice(t("No free wall wide enough"));
         return;
       }
       commitPoses({
@@ -900,7 +918,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
     if (!spot) {
       setBlockedId(id);
       setTimeout(() => setBlockedId((cur) => (cur === id ? null : cur)), 700);
-      showNotice("No room to rotate here — move the item first");
+      showNotice(t("No room to rotate here — move the item first"));
       return;
     }
     commitPoses({
@@ -968,7 +986,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
       activeType ? `Вариант: ${activeType}` : "",
       activeCats.length > 0
         ? `Опции: ${activeCats
-            .map((c) => (counts[c] > 1 ? `${c} × ${counts[c]}` : c))
+            .map((c) => (counts[c] > 1 ? `${displayName(c)} × ${counts[c]}` : displayName(c)))
             .join(", ")}`
         : "Опции: без дополнительных",
       "",
@@ -1001,7 +1019,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
       {isCanvasLoading && !showFallback && hasAnything && hasLoadedOnce && (
         <div className="absolute top-20 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 px-3 py-1.5 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-full text-white text-xs">
           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          Loading…
+          {t("Loading…")}
         </div>
       )}
       {showFallback && <WebGLErrorFallback onRetry={handleRetry} />}
@@ -1020,12 +1038,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             </Link>
             <BuildStandGallery area={area} standType={activeType} />
           </div>
-          <a
-            href="/models"
-            className="px-2.5 py-1.5 md:px-3 md:py-2 bg-black/80 backdrop-blur-sm border border-gray-700 rounded-lg hover:bg-gray-800 text-white text-xs md:text-sm md:block hidden"
-          >
-            All models
-          </a>
+          <LangSwitch />
         </div>
         {/* Row 2 (mobile) / Center (desktop): вкладки — названия задаются в админке */}
         {tabs.length > 0 && (
@@ -1181,7 +1194,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             data-testid="rotate-left"
             onClick={() => rotateItem(selectedId, 1)}
             className="rounded-full p-2 hover:bg-white/10"
-            title="Rotate 30° counter-clockwise (Q)"
+            title={t("Rotate 30° counter-clockwise (Q)")}
           >
             <RotateCcw className="h-4 w-4" />
           </button>
@@ -1190,7 +1203,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             data-testid="rotate-right"
             onClick={() => rotateItem(selectedId, -1)}
             className="rounded-full p-2 hover:bg-white/10"
-            title="Rotate 30° clockwise (E)"
+            title={t("Rotate 30° clockwise (E)")}
           >
             <RotateCw className="h-4 w-4" />
           </button>
@@ -1199,7 +1212,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
             data-testid="remove-furniture"
             onClick={() => removeInstance(selectedId!)}
             className="rounded-full p-2 text-red-300 hover:bg-red-500/20"
-            title="Remove from stand (Delete)"
+            title={t("Remove from stand (Delete)")}
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -1216,7 +1229,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           }`}
         >
           <MessageCircle className="h-4 w-4 md:h-5 md:w-5" />
-          Send request
+          {t("Send request")}
         </button>
       )}
 
@@ -1233,7 +1246,7 @@ export default function BuildStandViewer({ area }: { area: string }) {
           {activeCats.length > 0 && (
             <p className="text-gray-400 text-xs md:text-sm">
               {activeCats
-                .map((c) => (counts[c] > 1 ? `${c} × ${counts[c]}` : c))
+                .map((c) => (counts[c] > 1 ? `${t(displayName(c))} × ${counts[c]}` : t(displayName(c))))
                 .join(" + ")}
             </p>
           )}

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Loader2 } from "lucide-react"
 import { sortAreas } from "@/lib/area-order"
+import { useT } from "@/lib/i18n"
 
 interface StandArea {
   id: string
@@ -12,6 +13,7 @@ interface StandArea {
 }
 
 export default function AreaSelector() {
+  const t = useT()
   const [areas, setAreas] = useState<StandArea[]>([])
   const [isLoading, setIsLoading] = useState(true)
 
@@ -34,8 +36,8 @@ export default function AreaSelector() {
   if (areas.length === 0) {
     return (
       <div className="text-center py-12 text-gray-500">
-        <p className="text-lg mb-2">No areas configured yet</p>
-        <p className="text-sm">Add areas in the admin panel</p>
+        <p className="text-lg mb-2">{t("No areas configured yet")}</p>
+        <p className="text-sm">{t("Add areas in the admin panel")}</p>
       </div>
     )
   }

@@ -50,6 +50,10 @@ export function sortFurnitureNames(names: string[]): string[] {
 const DISPLAY: Record<string, string> = {
   info: "Infocounter",
   literature: "Literature holder",
+  // файлы на сервере названы иначе: прямоугольный стол загружен как «… rect»,
+  // круглый — без приписки. Клиент видит: без приписки = прямоугольный.
+  "glass coffe table": "Glass coffe table round",
+  "glass coffe table rect": "Glass coffe table",
 }
 
 export function displayName(name: string): string {
